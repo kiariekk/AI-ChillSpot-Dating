@@ -1,4 +1,4 @@
-import { v } from "convex/values";
+import { ConvexError, v } from "convex/values";
 import { internal } from "./_generated/api";
 import { Id } from "./_generated/dataModel";
 import {
@@ -8,9 +8,10 @@ import {
   MutationCtx,
   query,
 } from "./_generated/server";
+import { requireUser } from "./lib/auth";
 import { areUsersCompatible } from "./lib/compatibility";
 import { getDistanceBetweenUsers } from "./lib/distance";
-import { withResolvedPhotos, withResolvedPhotosArray } from "./lib/photos";
+import { PublicProfile, toPublicProfile } from "./lib/profiles";
 
 // Helper function to create a swipe and check for mutual match
 // Used by both createSwipe and createSwipeInternal to avoid code duplication
@@ -66,10 +67,9 @@ export const getSwipe = internalQuery({
   },
 });
 
-// Create a swipe and check for mutual match
+// Swipe as the signed-in user and check for mutual match
 export const createSwipe = mutation({
   args: {
-    swiperId: v.id("users"),
     swipedId: v.id("users"),
     action: v.union(v.literal("like"), v.literal("reject")),
   },
@@ -77,20 +77,29 @@ export const createSwipe = mutation({
     ctx,
     args,
   ): Promise<{ matched: boolean; matchId?: Id<"matches"> }> => {
+    const user = await requireUser(ctx);
+
+    if (args.swipedId === user._id || !(await ctx.db.get(args.swipedId))) {
+      throw new ConvexError("That profile isn't available");
+    }
+
     // Check if swipe already exists (throw for public API)
     const existingSwipe = await ctx.db
       .query("swipes")
       .withIndex("by_swiper_and_swiped", (q) =>
-        q.eq("swiperId", args.swiperId).eq("swipedId", args.swipedId),
+        q.eq("swiperId", user._id).eq("swipedId", args.swipedId),
       )
       .first();
 
     if (existingSwipe) {
-      throw new Error("Already swiped on this user");
+      throw new ConvexError("Already swiped on this user");
     }
 
     // Delegate to shared helper
-    const result = await createSwipeAndCheckMatch(ctx, args);
+    const result = await createSwipeAndCheckMatch(ctx, {
+      swiperId: user._id,
+      ...args,
+    });
     return {
       matched: result.matched,
       matchId: result.matchId ?? undefined,
@@ -100,31 +109,31 @@ export const createSwipe = mutation({
 
 // Get users who liked you (that you haven't swiped on yet)
 export const getLikesReceived = query({
-  args: { userId: v.id("users") },
-  handler: async (ctx, args) => {
+  args: {},
+  handler: async (ctx) => {
+    const currentUser = await requireUser(ctx);
+
     const likesReceived = await ctx.db
       .query("swipes")
-      .withIndex("by_swiped", (q) => q.eq("swipedId", args.userId))
+      .withIndex("by_swiped", (q) => q.eq("swipedId", currentUser._id))
       .filter((q) => q.eq(q.field("action"), "like"))
       .collect();
 
     // Filter out users we've already swiped on
-    const pendingLikes = [];
+    const pendingLikes: PublicProfile[] = [];
 
     for (const like of likesReceived) {
       const ourSwipe = await ctx.db
         .query("swipes")
         .withIndex("by_swiper_and_swiped", (q) =>
-          q.eq("swiperId", args.userId).eq("swipedId", like.swiperId),
+          q.eq("swiperId", currentUser._id).eq("swipedId", like.swiperId),
         )
         .first();
 
       if (!ourSwipe) {
         const user = await ctx.db.get(like.swiperId);
         if (user) {
-          // Resolve photo URLs
-          const userWithPhotos = await withResolvedPhotos(ctx, user);
-          pendingLikes.push(userWithPhotos);
+          pendingLikes.push(await toPublicProfile(ctx, user));
         }
       }
     }
@@ -138,15 +147,14 @@ export const getLikesReceived = query({
 const FEED_BATCH_SIZE = 5;
 
 export const getSwipeFeed = query({
-  args: { userId: v.id("users") },
-  handler: async (ctx, args) => {
-    const currentUser = await ctx.db.get(args.userId);
-    if (!currentUser) return [];
+  args: {},
+  handler: async (ctx) => {
+    const currentUser = await requireUser(ctx);
 
     // Get all users we've already swiped on
     const ourSwipes = await ctx.db
       .query("swipes")
-      .withIndex("by_swiper", (q) => q.eq("swiperId", args.userId))
+      .withIndex("by_swiper", (q) => q.eq("swiperId", currentUser._id))
       .collect();
 
     const swipedIds = new Set(ourSwipes.map((s) => s.swipedId));
@@ -157,7 +165,7 @@ export const getSwipeFeed = query({
 
     for await (const user of ctx.db.query("users")) {
       // Skip self
-      if (user._id === args.userId) continue;
+      if (user._id === currentUser._id) continue;
 
       // Skip already swiped
       if (swipedIds.has(user._id)) continue;
@@ -184,17 +192,18 @@ export const getSwipeFeed = query({
     candidates.sort((a, b) => a.distance - b.distance);
     const topCandidates = candidates.slice(0, FEED_BATCH_SIZE);
 
-    // Resolve photo URLs only for the candidates we're returning
-    const usersWithPhotos = await withResolvedPhotosArray(
-      ctx,
-      topCandidates.map((c) => c.user),
+    // Resolve photo URLs only for the candidates we're returning. Distance is
+    // in whole miles (0 means under 1), or null when a location is missing.
+    return await Promise.all(
+      topCandidates.map(async ({ user, distance }) => ({
+        ...(await toPublicProfile(ctx, user)),
+        distance: !Number.isFinite(distance)
+          ? null
+          : distance < 1
+            ? 0
+            : Math.round(distance),
+      })),
     );
-
-    // Add distance to each user
-    return usersWithPhotos.map((user, index) => ({
-      ...user,
-      distance: topCandidates[index].distance,
-    }));
   },
 });
 

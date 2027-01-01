@@ -1,7 +1,7 @@
 import { v } from "convex/values";
 import { internal } from "./_generated/api";
 import { Id } from "./_generated/dataModel";
-import { action, internalMutation } from "./_generated/server";
+import { internalAction, internalMutation } from "./_generated/server";
 import { areUsersCompatible } from "./lib/compatibility";
 import { generateEmbedding } from "./lib/openai";
 import {
@@ -16,6 +16,9 @@ import { demoProfiles } from "./sampleData/demoProfiles";
  * =============================================================================
  * SEED DATA UTILITIES
  * =============================================================================
+ *
+ * These are internal: they run from the command line or the Convex dashboard,
+ * and can't be called from the app or the internet.
  *
  * CLI COMMANDS:
  *
@@ -88,7 +91,7 @@ export const createDemoUser = internalMutation({
  * Seed all demo profiles with embeddings
  * CLI: npx convex run seed:seedDemoProfiles
  */
-export const seedDemoProfiles = action({
+export const seedDemoProfiles = internalAction({
   args: {},
   handler: async (ctx): Promise<{ success: boolean; count: number }> => {
     let count = 0;
@@ -184,7 +187,7 @@ export const deleteDemoUsers = internalMutation({
  * Clear all demo profiles and their associated data
  * CLI: npx convex run seed:clearDemoProfiles
  */
-export const clearDemoProfiles = action({
+export const clearDemoProfiles = internalAction({
   args: {},
   handler: async (ctx): Promise<{ success: boolean; deletedCount: number }> => {
     const result = await ctx.runMutation(internal.seed.deleteDemoUsers, {});
@@ -211,7 +214,7 @@ export const deleteAllSwipes = internalMutation({
  * Clear all swipes (useful for resetting swipe state during testing)
  * CLI: npx convex run seed:clearSwipes
  */
-export const clearSwipes = action({
+export const clearSwipes = internalAction({
   args: {},
   handler: async (ctx): Promise<{ success: boolean; deletedCount: number }> => {
     const result = await ctx.runMutation(internal.seed.deleteAllSwipes, {});
@@ -276,7 +279,7 @@ export const getAllDemoUsers = internalMutation({
  * CLI: npx convex run seed:seedSwipesForUser '{"clerkId": "user_xxx"}'
  * With limit: npx convex run seed:seedSwipesForUser '{"clerkId": "user_xxx", "likeCount": 3}'
  */
-export const seedSwipesForUser = action({
+export const seedSwipesForUser = internalAction({
   args: {
     clerkId: v.string(),
     likeCount: v.optional(v.number()), // How many demo users should like this user (default: all)
@@ -482,7 +485,7 @@ export const deleteAllDailyPicks = internalMutation({
  * CLI: npx convex run seed:clearDailyPicks
  * For specific user: npx convex run seed:clearDailyPicks '{"clerkId": "user_xxx"}'
  */
-export const clearDailyPicks = action({
+export const clearDailyPicks = internalAction({
   args: {
     clerkId: v.optional(v.string()),
   },

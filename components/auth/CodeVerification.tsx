@@ -1,9 +1,10 @@
 import { Ionicons } from "@expo/vector-icons";
 import { useState } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { StyleSheet, View } from "react-native";
 import Animated, { FadeInDown, FadeInUp } from "react-native-reanimated";
 import { SafeAreaView } from "react-native-safe-area-context";
 
+import { AnimatedText, Text } from "@/components/ui/Text";
 import { GlassBackButton, GlassButton, GlassInput } from "@/components/glass";
 import { HeaderIcon, KeyboardAwareView } from "@/components/ui";
 import { useAppTheme } from "@/lib/theme";
@@ -91,9 +92,9 @@ export function CodeVerification({
             />
 
             {error ? (
-              <Animated.Text entering={FadeInDown.duration(300)} style={styles.error}>
+              <AnimatedText entering={FadeInDown.duration(300)} style={styles.error}>
                 {error}
-              </Animated.Text>
+              </AnimatedText>
             ) : null}
           </Animated.View>
         </View>

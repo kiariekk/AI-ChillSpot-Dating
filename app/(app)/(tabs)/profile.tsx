@@ -8,12 +8,12 @@ import {
   Dimensions,
   ScrollView,
   StyleSheet,
-  Text,
   TouchableOpacity,
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { Text } from "@/components/ui/Text";
 import { GlassNavButton } from "@/components/glass";
 import { PhotoItem } from "@/components/profile";
 import { useCurrentUser } from "@/hooks/useCurrentUser";
@@ -526,7 +526,7 @@ const styles = StyleSheet.create({
     marginBottom: 24,
   },
   sectionLabel: {
-    fontSize: 12,
+    fontSize: 13,
     fontWeight: "700",
     letterSpacing: 1.5,
     marginBottom: 14,
@@ -575,7 +575,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   lookingForLabel: {
-    fontSize: 12,
+    fontSize: 13,
     fontWeight: "600",
     letterSpacing: 0.5,
     marginBottom: 2,

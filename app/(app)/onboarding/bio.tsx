@@ -1,12 +1,9 @@
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useState } from "react";
-import {
-    StyleSheet,
-    Text,
-    View,
-} from "react-native";
+import { StyleSheet, View } from "react-native";
 import Animated, { FadeInDown, FadeInUp } from "react-native-reanimated";
 
+import { Text } from "@/components/ui/Text";
 import { GlassButton, GlassTextArea } from "@/components/glass";
 import { HeaderIcon, KeyboardAwareView } from "@/components/ui";
 import { useAppTheme } from "@/lib/theme";

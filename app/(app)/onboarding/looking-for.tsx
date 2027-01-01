@@ -1,7 +1,8 @@
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { StyleSheet, Text, View } from "react-native";
+import { StyleSheet, View } from "react-native";
 import Animated, { FadeInDown } from "react-native-reanimated";
 
+import { Text } from "@/components/ui/Text";
 import { LookingForSelector } from "@/components/preferences";
 import { HeaderIcon } from "@/components/ui";
 import { useAppTheme } from "@/lib/theme";

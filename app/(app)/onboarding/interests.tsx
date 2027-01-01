@@ -1,8 +1,9 @@
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useState } from "react";
-import { ScrollView, StyleSheet, Text, View } from "react-native";
+import { ScrollView, StyleSheet, View } from "react-native";
 import Animated, { FadeInDown, FadeInUp } from "react-native-reanimated";
 
+import { Text } from "@/components/ui/Text";
 import { GlassButton, GlassChip } from "@/components/glass";
 import { HeaderIcon } from "@/components/ui";
 import { INTERESTS, MAX_INTERESTS, MIN_INTERESTS } from "@/lib/constants";

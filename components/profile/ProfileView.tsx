@@ -5,15 +5,15 @@ import {
   Image,
   ScrollView,
   StyleSheet,
-  Text,
   TouchableOpacity,
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { Text } from "@/components/ui/Text";
 import { GlassNavButton } from "@/components/glass";
 import { PhotoIndicators, PhotoTapZones } from "@/components/ui";
-import { Doc } from "@/convex/_generated/dataModel";
+import type { PublicProfile } from "@/convex/lib/profiles";
 import { SCREEN_HEIGHT, SCREEN_WIDTH } from "@/lib/constants";
 import { AdaptiveGlassView } from "@/lib/glass";
 import { useAppTheme } from "@/lib/theme";
@@ -21,7 +21,7 @@ import { useAppTheme } from "@/lib/theme";
 const PHOTO_HEIGHT = SCREEN_HEIGHT * 0.55;
 
 interface ProfileViewProps {
-  user: Doc<"users">;
+  user: PublicProfile;
   distance?: number | null; // Distance in miles (optional)
 }
 
@@ -352,7 +352,7 @@ const styles = StyleSheet.create({
     marginBottom: 24,
   },
   sectionLabel: {
-    fontSize: 12,
+    fontSize: 13,
     fontWeight: "700",
     letterSpacing: 1.5,
     marginBottom: 14,
@@ -401,7 +401,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   lookingForLabel: {
-    fontSize: 12,
+    fontSize: 13,
     fontWeight: "600",
     letterSpacing: 0.5,
     marginBottom: 2,

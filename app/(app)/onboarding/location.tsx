@@ -1,8 +1,9 @@
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useState } from "react";
-import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { ScrollView, StyleSheet, TouchableOpacity, View } from "react-native";
 import Animated, { FadeInDown, FadeInUp } from "react-native-reanimated";
 
+import { Text } from "@/components/ui/Text";
 import { GlassButton } from "@/components/glass";
 import { DistanceSlider, DISTANCE_STEPS } from "@/components/preferences";
 import { HeaderIcon } from "@/components/ui";
@@ -77,7 +78,11 @@ export default function LocationScreen() {
 
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
-      <View style={styles.content}>
+      <ScrollView
+        style={styles.scroll}
+        contentContainerStyle={styles.content}
+        showsVerticalScrollIndicator={false}
+      >
         <Animated.View
           entering={FadeInDown.delay(100).duration(500)}
           style={styles.questionContainer}
@@ -153,7 +158,7 @@ export default function LocationScreen() {
             <DistanceSlider value={distanceIndex} onChange={setDistanceIndex} />
           </View>
         </Animated.View>
-      </View>
+      </ScrollView>
 
       <Animated.View
         entering={FadeInUp.delay(300).duration(500)}
@@ -178,7 +183,8 @@ export default function LocationScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  content: { flex: 1, paddingHorizontal: 24, paddingTop: 24 },
+  scroll: { flex: 1 },
+  content: { paddingHorizontal: 24, paddingTop: 24, paddingBottom: 16 },
   questionContainer: { marginBottom: 40 },
   title: {
     fontSize: 32,

@@ -1,6 +1,6 @@
 import { v } from "convex/values";
 import { internal } from "./_generated/api";
-import { Id } from "./_generated/dataModel";
+import { Doc, Id } from "./_generated/dataModel";
 import {
     action,
     internalAction,
@@ -9,39 +9,52 @@ import {
     mutation,
     query
 } from "./_generated/server";
+import { getCurrentUser, requireIdentity, requireUser } from "./lib/auth";
+import { approximateLocation } from "./lib/distance";
 import { generateEmbedding } from "./lib/openai";
 import { withResolvedPhotos } from "./lib/photos";
+import { toOwnProfile, toPublicProfile } from "./lib/profiles";
 import { buildProfileText, calculateAge } from "./lib/utils";
+import { assertValidPhotos, assertValidProfile } from "./lib/validation";
 
-// Get user by Clerk ID (with resolved photo URLs)
-export const getByClerkId = query({
-  args: { clerkId: v.string() },
-  handler: async (ctx, args) => {
-    const user = await ctx.db
-      .query("users")
-      .withIndex("by_clerkId", (q) => q.eq("clerkId", args.clerkId))
-      .first();
-    return withResolvedPhotos(ctx, user);
+// Get the signed-in user's own profile (with resolved photo URLs).
+// Returns null before onboarding.
+export const getCurrent = query({
+  args: {},
+  handler: async (ctx) => {
+    const user = await getCurrentUser(ctx);
+    if (!user) return null;
+    return toOwnProfile(await withResolvedPhotos(ctx, user));
   },
 });
 
-// Get user by Clerk ID (raw data for editing - photos as storage IDs)
-export const getByClerkIdRaw = query({
+// Get the signed-in user's own profile (raw data for editing - photos as storage IDs)
+export const getCurrentRaw = query({
+  args: {},
+  handler: async (ctx) => {
+    const user = await getCurrentUser(ctx);
+    return user ? toOwnProfile(user) : null;
+  },
+});
+
+// Get another user's public profile (with resolved photo URLs)
+export const get = query({
+  args: { id: v.id("users") },
+  handler: async (ctx, args) => {
+    await requireUser(ctx);
+    const user = await ctx.db.get(args.id);
+    return user ? await toPublicProfile(ctx, user) : null;
+  },
+});
+
+// Internal query to find a user from their sign-in token (for actions)
+export const getByClerkIdInternal = internalQuery({
   args: { clerkId: v.string() },
   handler: async (ctx, args) => {
     return await ctx.db
       .query("users")
       .withIndex("by_clerkId", (q) => q.eq("clerkId", args.clerkId))
       .first();
-  },
-});
-
-// Get user by ID (with resolved photo URLs)
-export const get = query({
-  args: { id: v.id("users") },
-  handler: async (ctx, args) => {
-    const user = await ctx.db.get(args.id);
-    return withResolvedPhotos(ctx, user);
   },
 });
 
@@ -87,10 +100,20 @@ export const createProfile = internalMutation({
     maxDistance: v.optional(v.number()),
   },
   handler: async (ctx, args): Promise<Id<"users">> => {
+    // One profile per account, even if the request is sent twice
+    const existing = await ctx.db
+      .query("users")
+      .withIndex("by_clerkId", (q) => q.eq("clerkId", args.clerkId))
+      .first();
+    if (existing) return existing._id;
+
+    await assertValidPhotos(ctx, args.photos);
+
     const now = Date.now();
     const age = calculateAge(args.dateOfBirth);
     return await ctx.db.insert("users", {
       ...args,
+      ...(args.location && { location: approximateLocation(args.location) }),
       age, // Computed from dateOfBirth for vector index filtering
       createdAt: now,
       updatedAt: now,
@@ -98,10 +121,9 @@ export const createProfile = internalMutation({
   },
 });
 
-// Create profile with embedding generation
+// Create the signed-in user's profile, with embedding generation
 export const createProfileWithEmbedding = action({
   args: {
-    clerkId: v.string(),
     name: v.string(),
     dateOfBirth: v.number(), // Unix timestamp
     gender: v.string(),
@@ -122,6 +144,17 @@ export const createProfileWithEmbedding = action({
     maxDistance: v.optional(v.number()),
   },
   handler: async (ctx, args): Promise<Id<"users">> => {
+    const { subject: clerkId } = await requireIdentity(ctx);
+
+    const existing: Doc<"users"> | null = await ctx.runQuery(
+      internal.users.getByClerkIdInternal,
+      { clerkId },
+    );
+    if (existing) return existing._id;
+
+    // Check before paying for an embedding
+    assertValidProfile(args);
+
     // Combine profile data for embedding
     const profileText = buildProfileText(args.bio, args.interests);
 
@@ -133,6 +166,7 @@ export const createProfileWithEmbedding = action({
       internal.users.createProfile,
       {
         ...args,
+        clerkId,
         embedding,
       }
     );
@@ -141,10 +175,9 @@ export const createProfileWithEmbedding = action({
   },
 });
 
-// Update user profile
+// Update the signed-in user's own profile
 export const updateProfile = mutation({
   args: {
-    id: v.id("users"),
     name: v.optional(v.string()),
     dateOfBirth: v.optional(v.number()), // Unix timestamp
     gender: v.optional(v.string()),
@@ -167,7 +200,15 @@ export const updateProfile = mutation({
     maxDistance: v.optional(v.number()),
   },
   handler: async (ctx, args): Promise<void> => {
-    const { id, dateOfBirth, ...updates } = args;
+    const user = await requireUser(ctx);
+    assertValidProfile(args);
+    if (args.photos) await assertValidPhotos(ctx, args.photos, user.photos);
+
+    const { dateOfBirth, location, ...rest } = args;
+    const updates = {
+      ...rest,
+      ...(location && { location: approximateLocation(location) }),
+    };
     const filteredUpdates = Object.fromEntries(
       Object.entries(updates).filter(([, value]) => value !== undefined)
     );
@@ -177,7 +218,7 @@ export const updateProfile = mutation({
       ? { dateOfBirth, age: calculateAge(dateOfBirth) }
       : {};
 
-    await ctx.db.patch(id, {
+    await ctx.db.patch(user._id, {
       ...filteredUpdates,
       ...ageUpdate,
       updatedAt: Date.now(),
@@ -186,7 +227,7 @@ export const updateProfile = mutation({
     // Schedule embedding regeneration if bio or interests changed
     if (updates.bio !== undefined || updates.interests !== undefined) {
       await ctx.scheduler.runAfter(0, internal.users.updateEmbeddingInternal_action, {
-        userId: id,
+        userId: user._id,
       });
     }
   },

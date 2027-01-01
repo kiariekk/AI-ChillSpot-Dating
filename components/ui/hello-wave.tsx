@@ -1,8 +1,8 @@
-import Animated from 'react-native-reanimated';
+import { AnimatedText } from "@/components/ui/Text";
 
 export function HelloWave() {
   return (
-    <Animated.Text
+    <AnimatedText
       style={{
         fontSize: 28,
         lineHeight: 32,
@@ -14,6 +14,6 @@ export function HelloWave() {
         animationDuration: '300ms',
       }}>
       👋
-    </Animated.Text>
+    </AnimatedText>
   );
 }

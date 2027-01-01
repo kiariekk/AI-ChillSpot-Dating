@@ -8,8 +8,6 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
-  Text,
-  TextInput,
   TouchableOpacity,
   View,
 } from "react-native";
@@ -25,6 +23,7 @@ import Animated, {
 } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { Text, TextInput } from "@/components/ui/Text";
 import { CodeVerification } from "@/components/auth";
 import { IconSymbol } from "@/components/ui/icon-symbol";
 import { hapticButtonPress } from "@/lib/haptics";
@@ -527,7 +526,7 @@ const styles = StyleSheet.create({
     borderRadius: 2,
   },
   strengthLabel: {
-    fontSize: 12,
+    fontSize: 13,
     fontWeight: "600",
   },
   termsText: {

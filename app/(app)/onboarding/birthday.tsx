@@ -1,8 +1,9 @@
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useState } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { StyleSheet, View } from "react-native";
 import Animated, { FadeInDown, FadeInUp } from "react-native-reanimated";
 
+import { Text } from "@/components/ui/Text";
 import { GlassButton } from "@/components/glass";
 import { DateOfBirthPicker, getDefaultDateOfBirth } from "@/components/preferences";
 import { HeaderIcon } from "@/components/ui";

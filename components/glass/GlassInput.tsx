@@ -1,7 +1,8 @@
 import { BlurView } from "expo-blur";
 import { GlassView, isLiquidGlassAvailable } from "expo-glass-effect";
-import { TextInput, TextInputProps, View } from "react-native";
+import { TextInputProps, View } from "react-native";
 
+import { TextInput } from "@/components/ui/Text";
 import { useAppTheme } from "@/lib/theme";
 
 type GlassInputProps = Omit<TextInputProps, "style">;

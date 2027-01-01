@@ -1,6 +1,7 @@
 import { Ionicons } from "@expo/vector-icons";
-import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { StyleSheet, TouchableOpacity, View } from "react-native";
 
+import { Text } from "@/components/ui/Text";
 import { useAppTheme } from "@/lib/theme";
 
 interface MessageBubbleProps {
@@ -129,7 +130,7 @@ const styles = StyleSheet.create({
     marginRight: 4,
   },
   time: {
-    fontSize: 11,
+    fontSize: 13,
   },
   ownTime: {
     marginRight: 4,
@@ -143,7 +144,7 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   retryText: {
-    fontSize: 11,
+    fontSize: 13,
     fontWeight: "500",
   },
 });

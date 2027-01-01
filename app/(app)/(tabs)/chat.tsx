@@ -4,12 +4,12 @@ import {
   FlatList,
   Image,
   StyleSheet,
-  Text,
   TouchableOpacity,
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
+import { Text } from "@/components/ui/Text";
 import { EmptyState } from "@/components/ui";
 
 import { api } from "@/convex/_generated/api";
@@ -25,7 +25,7 @@ export default function ChatListScreen() {
   // Get matches with last message
   const matchesWithMessages = useQuery(
     api.messages.getMatchesWithLastMessage,
-    currentUser?._id ? { userId: currentUser._id } : "skip"
+    currentUser ? {} : "skip"
   );
 
   const renderChatItem = ({
@@ -216,7 +216,7 @@ const styles = StyleSheet.create({
     marginBottom: 4,
   },
   newMatchName: {
-    fontSize: 12,
+    fontSize: 13,
     fontWeight: "500",
     textAlign: "center",
   },
@@ -239,15 +239,17 @@ const styles = StyleSheet.create({
     position: "absolute",
     top: -2,
     right: -2,
-    width: 20,
-    height: 20,
-    borderRadius: 10,
+    minWidth: 22,
+    height: 22,
+    borderRadius: 11,
+    paddingHorizontal: 4,
     justifyContent: "center",
     alignItems: "center",
   },
   unreadCount: {
     color: "#fff",
-    fontSize: 11,
+    fontSize: 13,
+    lineHeight: 18,
     fontWeight: "700",
   },
   chatContent: {
@@ -264,7 +266,7 @@ const styles = StyleSheet.create({
     fontWeight: "600",
   },
   chatTime: {
-    fontSize: 12,
+    fontSize: 13,
   },
   chatPreview: {
     fontSize: 14,

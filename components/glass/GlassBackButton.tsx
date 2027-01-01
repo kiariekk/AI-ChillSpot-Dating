@@ -1,7 +1,9 @@
 import { useRouter } from "expo-router";
-import { StyleSheet, Text } from "react-native";
+import { StyleSheet } from "react-native";
 
 import { GlassIconButton } from "./GlassIconButton";
+
+import { Text } from "@/components/ui/Text";
 
 interface GlassBackButtonProps {
   /** Custom onPress handler. If not provided, navigates back using router.back() */

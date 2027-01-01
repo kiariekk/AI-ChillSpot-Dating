@@ -1,7 +1,8 @@
 import { ReactNode } from "react";
-import { StyleSheet, Text, View, ViewStyle } from "react-native";
+import { StyleSheet, View, ViewStyle } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { Text } from "@/components/ui/Text";
 import { GlassView, supportsGlassEffect } from "@/lib/glass";
 import { useAppTheme } from "@/lib/theme";
 

@@ -263,6 +263,8 @@ cp .env.example .env.local
 EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY=pk_test_xxxxx
 ```
 
+5. Open the [Convex integration](https://dashboard.clerk.com/apps/setup/convex), activate it, and copy the **Frontend API URL** for step 6
+
 #### 5. Set Up Convex
 
 ```bash
@@ -280,14 +282,15 @@ Add the URL to `.env.local`:
 EXPO_PUBLIC_CONVEX_URL=https://your-deployment.convex.cloud
 ```
 
-#### 6. Add OpenAI API Key
+#### 6. Add the Clerk URL and OpenAI API Key
 
-> **Important:** The OpenAI key goes in Convex Dashboard, NOT in your `.env.local` file!
+> **Important:** These go in Convex Dashboard, NOT in your `.env.local` file!
 
 1. Go to [Convex Dashboard](https://dashboard.convex.dev)
 2. Select your project
 3. Navigate to **Settings > Environment Variables**
-4. Add: `OPENAI_API_KEY` = `sk-xxxxx`
+4. Add: `CLERK_JWT_ISSUER_DOMAIN` = `https://your-app.clerk.accounts.dev` (`npx convex dev` stops with an error until this is set)
+5. Add: `OPENAI_API_KEY` = `sk-xxxxx`
 
 #### 7. Create Development Build
 
@@ -340,6 +343,7 @@ EXPO_PUBLIC_CONVEX_URL=https://your-deployment.convex.cloud
 # SERVER-SIDE (Convex Dashboard)
 # These are set in Convex Dashboard, NOT here!
 # ===================================
+# CLERK_JWT_ISSUER_DOMAIN=https://your-app.clerk.accounts.dev
 # OPENAI_API_KEY=sk-xxxxx
 # Set at: https://dashboard.convex.dev > Settings > Environment Variables
 ```
@@ -491,6 +495,7 @@ npx convex deploy
 | Issue | Solution |
 |-------|----------|
 | **"Invalid token" errors** | Check your Clerk Publishable Key is correct |
+| **"We couldn't connect you" after signing in** | Activate the Convex integration in Clerk, and check `CLERK_JWT_ISSUER_DOMAIN` in Convex |
 | **Can't sign in** | Ensure Clerk app has email/password enabled |
 | **Protected routes not working** | Verify `ClerkProvider` wraps your app in `_layout.tsx` |
 
@@ -601,6 +606,9 @@ npx convex deploy
 
 # Lint code
 pnpm lint
+
+# Test that the backend keeps people out of each other's data
+pnpm test
 ```
 
 ### Key Files
@@ -608,6 +616,8 @@ pnpm lint
 | File | Purpose |
 |------|---------|
 | `convex/schema.ts` | Database schema definition |
+| `convex/lib/auth.ts` | Works out who is calling. Every public function starts here |
+| `convex/lib/profiles.ts` | What other people can see about someone |
 | `convex/matches.ts` | AI matching logic |
 | `convex/lib/openai.ts` | OpenAI integration |
 | `app/(app)/(tabs)/_layout.tsx` | Tab navigation with Liquid Glass |

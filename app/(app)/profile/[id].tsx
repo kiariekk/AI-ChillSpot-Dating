@@ -1,4 +1,3 @@
-import { useUser } from "@clerk/clerk-expo";
 import { Ionicons } from "@expo/vector-icons";
 import { useMutation, useQuery } from "convex/react";
 import { GlassView } from "expo-glass-effect";
@@ -9,14 +8,15 @@ import {
     Image,
     ScrollView,
     StyleSheet,
-    Text,
     TouchableOpacity,
     View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
+import { Text } from "@/components/ui/Text";
 import { api } from "@/convex/_generated/api";
 import { Id } from "@/convex/_generated/dataModel";
+import { useCurrentUser } from "@/hooks/useCurrentUser";
 import { hapticButtonPress, hapticLike, hapticReject } from "@/lib/haptics";
 import { useAppTheme } from "@/lib/theme";
 
@@ -26,18 +26,15 @@ export default function ProfileViewScreen() {
   const { colors } = useAppTheme();
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
-  const { user: clerkUser } = useUser();
+  const { currentUser } = useCurrentUser();
 
   const profileId = id as Id<"users">;
 
-  // Get current user
-  const currentUser = useQuery(
-    api.users.getByClerkId,
-    clerkUser?.id ? { clerkId: clerkUser.id } : "skip"
-  );
-
   // Get profile being viewed
-  const profile = useQuery(api.users.get, profileId ? { id: profileId } : "skip");
+  const profile = useQuery(
+    api.users.get,
+    currentUser && profileId ? { id: profileId } : "skip"
+  );
 
   // Swipe mutation
   const createSwipe = useMutation(api.swipes.createSwipe);
@@ -50,7 +47,6 @@ export default function ProfileViewScreen() {
     hapticLike();
     try {
       const result = await createSwipe({
-        swiperId: currentUser._id,
         swipedId: profile._id,
         action: "like",
       });
@@ -70,7 +66,6 @@ export default function ProfileViewScreen() {
     hapticReject();
     try {
       await createSwipe({
-        swiperId: currentUser._id,
         swipedId: profile._id,
         action: "reject",
       });

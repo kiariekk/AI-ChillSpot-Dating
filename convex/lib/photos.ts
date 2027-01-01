@@ -38,13 +38,3 @@ export async function withResolvedPhotos<T extends Doc<"users"> | null>(
   const resolvedPhotos = await resolvePhotoUrls(ctx, user.photos);
   return { ...user, photos: resolvedPhotos };
 }
-
-/**
- * Helper to add resolved photo URLs to an array of users
- */
-export async function withResolvedPhotosArray(
-  ctx: QueryCtx,
-  users: Doc<"users">[]
-): Promise<Doc<"users">[]> {
-  return Promise.all(users.map((user) => withResolvedPhotos(ctx, user))) as Promise<Doc<"users">[]>;
-}

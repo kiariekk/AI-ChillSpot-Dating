@@ -5,7 +5,6 @@ import {
     Image,
     Modal,
     StyleSheet,
-    Text,
     TouchableOpacity,
     View,
 } from "react-native";
@@ -18,15 +17,16 @@ import Animated, {
     withTiming,
 } from "react-native-reanimated";
 
-import { Doc } from "@/convex/_generated/dataModel";
+import { Text } from "@/components/ui/Text";
+import type { PublicProfile } from "@/convex/lib/profiles";
 import { SCREEN_WIDTH } from "@/lib/constants";
 import { hapticMatch } from "@/lib/haptics";
 import { AppColors, useAppTheme } from "@/lib/theme";
 
 interface MatchModalProps {
   visible: boolean;
-  currentUser: Doc<"users"> | null;
-  matchedUser: Doc<"users"> | null;
+  currentUser: PublicProfile | null;
+  matchedUser: PublicProfile | null;
   onSendMessage: () => void;
   onKeepSwiping: () => void;
 }

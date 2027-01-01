@@ -1,19 +1,23 @@
-import { useUser } from "@clerk/clerk-expo";
-import { useQuery } from "convex/react";
+import { useAuth } from "@clerk/clerk-expo";
+import { useConvexAuth } from "convex/react";
 import { Stack } from "expo-router";
 import { ActivityIndicator, StyleSheet, View } from "react-native";
 
-import { api } from "@/convex/_generated/api";
+import { ConnectionProblem } from "@/components/ui";
+import { useCurrentUser } from "@/hooks/useCurrentUser";
+import { fontFamilyForWeight } from "@/lib/fonts";
 import { useAppTheme } from "@/lib/theme";
 
 export default function AppLayout() {
-  const { user } = useUser();
+  const { isSignedIn } = useAuth();
+  const { isAuthenticated, isLoading: isAuthLoading } = useConvexAuth();
+  const { currentUser: profile } = useCurrentUser();
   const { colors } = useAppTheme();
 
-  const profile = useQuery(
-    api.users.getByClerkId,
-    user?.id ? { clerkId: user.id } : "skip"
-  );
+  // Signed in with Clerk, but Convex couldn't confirm it
+  if (isSignedIn && !isAuthLoading && !isAuthenticated) {
+    return <ConnectionProblem />;
+  }
 
   // Still loading - show a spinner
   if (profile === undefined) {
@@ -27,7 +31,12 @@ export default function AppLayout() {
   const hasProfile = profile !== null;
 
   return (
-    <Stack screenOptions={{ headerShown: false }}>
+    <Stack
+      screenOptions={{
+        headerShown: false,
+        headerTitleStyle: { fontFamily: fontFamilyForWeight("600") },
+      }}
+    >
       {/* Onboarding - only when NO profile exists */}
       <Stack.Protected guard={!hasProfile}>
         <Stack.Screen name="onboarding" />

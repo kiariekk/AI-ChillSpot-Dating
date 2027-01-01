@@ -2,13 +2,14 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 import { useState } from "react";
 import {
     Image,
+    ScrollView,
     StyleSheet,
-    Text,
     TouchableOpacity,
-    View
+    View,
 } from "react-native";
 import Animated, { FadeInDown, FadeInUp } from "react-native-reanimated";
 
+import { Text } from "@/components/ui/Text";
 import { GlassButton } from "@/components/glass";
 import { HeaderIcon } from "@/components/ui";
 import { usePhotoPicker } from "@/hooks/usePhotoPicker";
@@ -68,7 +69,11 @@ export default function PhotosScreen() {
 
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
-      <View style={styles.content}>
+      <ScrollView
+        style={styles.scroll}
+        contentContainerStyle={styles.content}
+        showsVerticalScrollIndicator={false}
+      >
         <Animated.View entering={FadeInDown.delay(100).duration(500)} style={styles.questionContainer}>
           <HeaderIcon icon="camera-outline" />
           <Text style={[styles.title, { color: colors.onBackground }]}>Add your photos</Text>
@@ -127,7 +132,7 @@ export default function PhotosScreen() {
             Tip: Profiles with multiple photos get more matches!
           </Text>
         </Animated.View>
-      </View>
+      </ScrollView>
 
       <Animated.View entering={FadeInUp.delay(400).duration(500)} style={styles.footer}>
         <GlassButton
@@ -142,7 +147,8 @@ export default function PhotosScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  content: { flex: 1, paddingHorizontal: 24, paddingTop: 24 },
+  scroll: { flex: 1 },
+  content: { paddingHorizontal: 24, paddingTop: 24, paddingBottom: 16 },
   questionContainer: { marginBottom: 32 },
   title: { fontSize: 32, fontWeight: "700", marginBottom: 8, letterSpacing: -0.5 },
   subtitle: { fontSize: 17, lineHeight: 24 },
@@ -193,7 +199,7 @@ const styles = StyleSheet.create({
     fontWeight: "300",
   },
   mainLabel: {
-    fontSize: 12,
+    fontSize: 13,
     fontWeight: "500",
   },
   hint: {

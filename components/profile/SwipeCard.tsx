@@ -3,7 +3,6 @@ import {
     Image,
     Pressable,
     StyleSheet,
-    Text,
     View,
 } from "react-native";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
@@ -17,13 +16,14 @@ import Animated, {
 } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
 
-import { Doc } from "@/convex/_generated/dataModel";
+import { Text } from "@/components/ui/Text";
+import type { PublicProfile } from "@/convex/lib/profiles";
 import { ROTATION_ANGLE, SCREEN_HEIGHT, SCREEN_WIDTH, SWIPE_THRESHOLD } from "@/lib/constants";
 import { hapticLike, hapticReject, hapticSwipe } from "@/lib/haptics";
 import { useAppTheme } from "@/lib/theme";
 
 interface SwipeCardProps {
-  user: Doc<"users">;
+  user: PublicProfile;
   onSwipe: (direction: "left" | "right") => void;
   onPress?: () => void;
   isFirst?: boolean;

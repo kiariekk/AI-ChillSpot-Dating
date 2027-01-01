@@ -3,6 +3,7 @@ import { Tabs } from "expo-router";
 import { NativeTabs } from "expo-router/native-tabs";
 import { DynamicColorIOS } from "react-native";
 
+import { fontFamilyForWeight } from "@/lib/fonts";
 import { supportsGlassEffect } from "@/lib/glass";
 import { AppColors, useAppTheme } from "@/lib/theme";
 
@@ -15,6 +16,7 @@ export default function TabLayout() {
       <NativeTabs
         minimizeBehavior="onScrollDown"
         labelStyle={{
+          fontFamily: fontFamilyForWeight("500"),
           color: DynamicColorIOS({
             dark: "white",
             light: "black",
@@ -76,8 +78,8 @@ export default function TabLayout() {
           borderColor: colors.outline,
         },
         tabBarLabelStyle: {
-          fontSize: 12,
-          fontWeight: "500",
+          fontSize: 13,
+          fontFamily: fontFamilyForWeight("500"),
         },
       }}
     >

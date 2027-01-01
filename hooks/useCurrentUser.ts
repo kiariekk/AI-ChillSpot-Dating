@@ -1,22 +1,24 @@
 import { useUser } from "@clerk/clerk-expo";
-import { useQuery } from "convex/react";
+import { useConvexAuth, useQuery } from "convex/react";
 
 import { api } from "@/convex/_generated/api";
 
 /**
- * Hook to get the current user from Convex based on the Clerk user ID.
- * Combines the Clerk user state with the Convex user profile query.
+ * Hook to get the signed-in user's own Convex profile.
+ * The server finds the profile from the sign-in token, so the query waits until
+ * Convex has checked that token. Other queries should wait for `currentUser`.
  */
 export function useCurrentUser() {
   const { user: clerkUser, isLoaded } = useUser();
+  const { isAuthenticated } = useConvexAuth();
 
   const currentUser = useQuery(
-    api.users.getByClerkId,
-    clerkUser?.id ? { clerkId: clerkUser.id } : "skip",
+    api.users.getCurrent,
+    isAuthenticated ? {} : "skip",
   );
 
   return {
-    /** The current user's Convex profile */
+    /** The current user's Convex profile (null before onboarding) */
     currentUser,
     /** The Clerk user object */
     clerkUser,

@@ -1,12 +1,9 @@
 import { useRouter } from "expo-router";
 import { useState } from "react";
-import {
-    StyleSheet,
-    Text,
-    View,
-} from "react-native";
+import { StyleSheet, View } from "react-native";
 import Animated, { FadeInDown, FadeInUp } from "react-native-reanimated";
 
+import { Text } from "@/components/ui/Text";
 import { GlassButton, GlassInput } from "@/components/glass";
 import { HeaderIcon, KeyboardAwareView } from "@/components/ui";
 import { hapticButtonPress } from "@/lib/haptics";

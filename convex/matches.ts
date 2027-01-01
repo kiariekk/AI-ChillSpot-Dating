@@ -1,4 +1,4 @@
-import { v } from "convex/values";
+import { ConvexError, v } from "convex/values";
 import { internal } from "./_generated/api";
 import { Doc, Id } from "./_generated/dataModel";
 import {
@@ -7,9 +7,14 @@ import {
   internalQuery,
   query,
 } from "./_generated/server";
+import {
+  getMatchForUser,
+  requireUser,
+  requireUserInAction,
+} from "./lib/auth";
 import { areUsersCompatible } from "./lib/compatibility";
 import { generateChatCompletion } from "./lib/openai";
-import { withResolvedPhotos } from "./lib/photos";
+import { PublicProfile, toPublicProfile } from "./lib/profiles";
 import { getAllMatchesForUser, getOtherUserId } from "./lib/utils";
 
 // Types for vector search results
@@ -18,21 +23,21 @@ interface VectorSearchResult {
   _score: number;
 }
 
-// Get all matches for a user
+// Get all matches for the signed-in user
 export const getMatches = query({
-  args: { userId: v.id("users") },
-  handler: async (ctx, args) => {
-    const allMatches = await getAllMatchesForUser(ctx, args.userId);
+  args: {},
+  handler: async (ctx) => {
+    const user = await requireUser(ctx);
+    const allMatches = await getAllMatchesForUser(ctx, user._id);
 
     // Get the other user's profile for each match (with resolved photos)
     const matchesWithProfiles = await Promise.all(
       allMatches.map(async (match) => {
-        const otherUserId = getOtherUserId(match, args.userId);
+        const otherUserId = getOtherUserId(match, user._id);
         const otherUser = await ctx.db.get(otherUserId);
-        const otherUserWithPhotos = await withResolvedPhotos(ctx, otherUser);
         return {
           ...match,
-          otherUser: otherUserWithPhotos,
+          otherUser: otherUser && (await toPublicProfile(ctx, otherUser)),
         };
       }),
     );
@@ -41,26 +46,17 @@ export const getMatches = query({
   },
 });
 
-// Check if two users have matched
+// Get the signed-in user's match with another user, if there is one
 export const checkMatch = query({
-  args: { user1Id: v.id("users"), user2Id: v.id("users") },
+  args: { otherUserId: v.id("users") },
   handler: async (ctx, args) => {
-    // Check both orderings
-    const match1 = await ctx.db
-      .query("matches")
-      .withIndex("by_user1", (q) => q.eq("user1Id", args.user1Id))
-      .filter((q) => q.eq(q.field("user2Id"), args.user2Id))
-      .first();
-
-    if (match1) return match1;
-
-    const match2 = await ctx.db
-      .query("matches")
-      .withIndex("by_user1", (q) => q.eq("user1Id", args.user2Id))
-      .filter((q) => q.eq(q.field("user2Id"), args.user1Id))
-      .first();
-
-    return match2;
+    const user = await requireUser(ctx);
+    const allMatches = await getAllMatchesForUser(ctx, user._id);
+    return (
+      allMatches.find(
+        (match) => getOtherUserId(match, user._id) === args.otherUserId,
+      ) ?? null
+    );
   },
 });
 
@@ -100,11 +96,13 @@ export const getMatchInternal = internalQuery({
   },
 });
 
-// Get match with both user profiles (with resolved photos)
+// Get one of the signed-in user's matches with both profiles (with resolved
+// photos). Returns null if the match isn't theirs.
 export const getMatchWithUsers = query({
   args: { matchId: v.id("matches") },
   handler: async (ctx, args) => {
-    const match = await ctx.db.get(args.matchId);
+    const user = await requireUser(ctx);
+    const match = await getMatchForUser(ctx, args.matchId, user._id);
     if (!match) return null;
 
     const user1 = await ctx.db.get(match.user1Id);
@@ -112,27 +110,29 @@ export const getMatchWithUsers = query({
 
     if (!user1 || !user2) return null;
 
-    // Resolve photo URLs for both users
-    const user1WithPhotos = await withResolvedPhotos(ctx, user1);
-    const user2WithPhotos = await withResolvedPhotos(ctx, user2);
-
     return {
       ...match,
-      user1: user1WithPhotos,
-      user2: user2WithPhotos,
+      user1: await toPublicProfile(ctx, user1),
+      user2: await toPublicProfile(ctx, user2),
     };
   },
 });
 
-// Generate AI explanation for a match
+// Generate AI explanation for one of the signed-in user's matches
 export const generateMatchExplanation = action({
   args: { matchId: v.id("matches") },
   handler: async (ctx, args): Promise<string> => {
+    const user = await requireUserInAction(ctx);
     const match = await ctx.runQuery(internal.matches.getMatchInternal, {
       matchId: args.matchId,
     });
 
-    if (!match) throw new Error("Match not found");
+    if (!match || (match.user1Id !== user._id && match.user2Id !== user._id)) {
+      throw new ConvexError("This match isn't available");
+    }
+
+    // Each explanation costs money, so make it once
+    if (match.aiExplanation) return match.aiExplanation;
 
     const user1 = await ctx.runQuery(internal.users.getInternal, {
       id: match.user1Id,
@@ -185,19 +185,20 @@ interface DailyPick {
 }
 
 interface DailyPickWithUser extends DailyPick {
-  user: Doc<"users">;
+  user: PublicProfile;
 }
 
-// Get today's daily picks for a user
+// Get today's daily picks for the signed-in user
 export const getDailyPicks = query({
-  args: { userId: v.id("users") },
-  handler: async (ctx, args) => {
+  args: {},
+  handler: async (ctx) => {
+    const currentUser = await requireUser(ctx);
     const now = Date.now();
 
     // Find existing daily picks
     const existingPicks = await ctx.db
       .query("dailyPicks")
-      .withIndex("by_user", (q) => q.eq("userId", args.userId))
+      .withIndex("by_user", (q) => q.eq("userId", currentUser._id))
       .first();
 
     // If no picks or expired, return null (frontend will trigger generation)
@@ -211,13 +212,10 @@ export const getDailyPicks = query({
     for (const pick of existingPicks.picks) {
       const user = await ctx.db.get(pick.pickedUserId);
       if (user) {
-        const userWithPhotos = await withResolvedPhotos(ctx, user);
-        if (userWithPhotos) {
-          picksWithUsers.push({
-            ...pick,
-            user: userWithPhotos,
-          });
-        }
+        picksWithUsers.push({
+          ...pick,
+          user: await toPublicProfile(ctx, user),
+        });
       }
     }
 
@@ -301,16 +299,23 @@ export const updatePickStatus = internalMutation({
   },
 });
 
-// Generate daily picks with AI explanations
+// Generate daily picks with AI explanations for the signed-in user
 export const generateDailyPicks = action({
-  args: { userId: v.id("users") },
-  handler: async (ctx, args) => {
-    const user = await ctx.runQuery(internal.users.getInternal, {
-      id: args.userId,
-    });
+  args: {},
+  handler: async (ctx): Promise<{ success: boolean; count: number }> => {
+    const user = await requireUserInAction(ctx);
 
-    if (!user || !user.embedding) {
-      throw new Error("User not found or has no embedding");
+    if (!user.embedding) {
+      throw new Error("User has no embedding");
+    }
+
+    // Picks cost money to make, so today's are only made once
+    const existingPicks = await ctx.runQuery(
+      internal.matches.getDailyPicksInternal,
+      { userId: user._id },
+    );
+    if (existingPicks && existingPicks.expiresAt > Date.now()) {
+      return { success: true, count: existingPicks.picks.length };
     }
 
     // Vector search for similar profiles
@@ -334,7 +339,7 @@ export const generateDailyPicks = action({
       if (topPicks.length >= 3) break;
 
       // Skip self
-      if (result._id === args.userId) continue;
+      if (result._id === user._id) continue;
 
       const candidate = await ctx.runQuery(internal.users.getInternal, {
         id: result._id,
@@ -347,7 +352,7 @@ export const generateDailyPicks = action({
 
       // Check if already swiped
       const existingSwipe = await ctx.runQuery(internal.swipes.getSwipe, {
-        swiperId: args.userId,
+        swiperId: user._id,
         swipedId: result._id,
       });
 
@@ -367,7 +372,7 @@ export const generateDailyPicks = action({
       midnight.setHours(24, 0, 0, 0);
 
       await ctx.runMutation(internal.matches.saveDailyPicks, {
-        userId: args.userId,
+        userId: user._id,
         picks: [],
         generatedAt: now,
         expiresAt: midnight.getTime(),
@@ -429,7 +434,7 @@ Write a brief match insight:`;
 
     // Save picks
     await ctx.runMutation(internal.matches.saveDailyPicks, {
-      userId: args.userId,
+      userId: user._id,
       picks: picksWithExplanations,
       generatedAt: now,
       expiresAt: midnight.getTime(),
@@ -439,10 +444,10 @@ Write a brief match insight:`;
   },
 });
 
-// Action to handle like/pass on a daily pick (creates swipe + checks for match)
+// Like or pass on one of the signed-in user's daily picks (creates swipe +
+// checks for match)
 export const actOnDailyPick = action({
   args: {
-    userId: v.id("users"),
     pickedUserId: v.id("users"),
     action: v.union(v.literal("like"), v.literal("pass")),
   },
@@ -450,16 +455,20 @@ export const actOnDailyPick = action({
     ctx,
     args,
   ): Promise<{ matched: boolean; matchId: Id<"matches"> | null }> => {
+    const user = await requireUserInAction(ctx);
+
     // Get daily picks record
     const dailyPicks = await ctx.runQuery(
       internal.matches.getDailyPicksInternal,
       {
-        userId: args.userId,
+        userId: user._id,
       },
     );
 
-    if (!dailyPicks) {
-      throw new Error("No daily picks found");
+    if (
+      !dailyPicks?.picks.some((pick) => pick.pickedUserId === args.pickedUserId)
+    ) {
+      throw new ConvexError("That pick isn't available any more");
     }
 
     // Update pick status
@@ -473,7 +482,7 @@ export const actOnDailyPick = action({
     if (args.action === "like") {
       const swipeResult: { matched: boolean; matchId: Id<"matches"> | null } =
         await ctx.runMutation(internal.swipes.createSwipeInternal, {
-          swiperId: args.userId,
+          swiperId: user._id,
           swipedId: args.pickedUserId,
           action: "like",
         });
@@ -483,7 +492,7 @@ export const actOnDailyPick = action({
 
     // If passed, also record as a reject swipe so they don't appear again
     await ctx.runMutation(internal.swipes.createSwipeInternal, {
-      swiperId: args.userId,
+      swiperId: user._id,
       swipedId: args.pickedUserId,
       action: "reject",
     });

@@ -7,13 +7,12 @@ import {
   ActivityIndicator,
   ScrollView,
   StyleSheet,
-  Text,
-  TextInput,
   TouchableOpacity,
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { Text, TextInput } from "@/components/ui/Text";
 import { GlassCloseButton, GlassHeader, GlassOption } from "@/components/glass";
 import {
   DateOfBirthPicker,
@@ -56,13 +55,13 @@ interface PhotoEntry {
 export default function EditProfileScreen() {
   const router = useRouter();
   const { colors } = useAppTheme();
-  const { clerkUser } = useCurrentUser();
+  const { currentUser } = useCurrentUser();
   const insets = useSafeAreaInsets();
 
   // Use raw query to get storage IDs instead of resolved URLs
   const profile = useQuery(
-    api.users.getByClerkIdRaw,
-    clerkUser?.id ? { clerkId: clerkUser.id } : "skip",
+    api.users.getCurrentRaw,
+    currentUser ? {} : "skip",
   );
 
   const updateProfile = useMutation(api.users.updateProfile);
@@ -169,7 +168,6 @@ export default function EditProfileScreen() {
       );
 
       await updateProfile({
-        id: profile._id,
         name,
         bio,
         dateOfBirth: dateOfBirth.getTime(),
@@ -527,7 +525,7 @@ const styles = StyleSheet.create({
     marginBottom: 28,
   },
   sectionLabel: { 
-    fontSize: 12, 
+    fontSize: 13, 
     fontWeight: "700",
     letterSpacing: 1.5,
     marginBottom: 14,

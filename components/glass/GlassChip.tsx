@@ -1,5 +1,6 @@
-import { StyleSheet, Text, TouchableOpacity } from "react-native";
+import { StyleSheet, TouchableOpacity } from "react-native";
 
+import { Text } from "@/components/ui/Text";
 import { AdaptiveGlassView } from "@/lib/glass";
 import { hapticSelection } from "@/lib/haptics";
 import { useAppTheme } from "@/lib/theme";

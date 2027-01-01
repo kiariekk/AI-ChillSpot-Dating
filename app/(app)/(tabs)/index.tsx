@@ -10,7 +10,8 @@ import { FloatingActions, ProfileView } from "@/components/profile";
 import { EmptyState, LoadingScreen } from "@/components/ui";
 
 import { api } from "@/convex/_generated/api";
-import { Doc, Id } from "@/convex/_generated/dataModel";
+import { Id } from "@/convex/_generated/dataModel";
+import type { PublicProfile } from "@/convex/lib/profiles";
 import { useCurrentUser } from "@/hooks/useCurrentUser";
 import { useAppTheme } from "@/lib/theme";
 
@@ -23,14 +24,14 @@ export default function DiscoverScreen() {
   // Convex is realtime - feed auto-updates when swipes are recorded
   const swipeFeed = useQuery(
     api.swipes.getSwipeFeed,
-    currentUser?._id ? { userId: currentUser._id } : "skip"
+    currentUser ? {} : "skip"
   );
 
   // Swipe mutation
   const createSwipe = useMutation(api.swipes.createSwipe);
 
   // State
-  const [matchedUser, setMatchedUser] = useState<Doc<"users"> | null>(null);
+  const [matchedUser, setMatchedUser] = useState<PublicProfile | null>(null);
   const [matchId, setMatchId] = useState<Id<"matches"> | null>(null);
   const [showMatchModal, setShowMatchModal] = useState(false);
   const [swipedIds, setSwipedIds] = useState<Set<string>>(new Set());
@@ -49,7 +50,6 @@ export default function DiscoverScreen() {
 
     // Fire mutation in background (don't await)
     createSwipe({
-      swiperId: currentUser._id,
       swipedId: profileToSwipe._id,
       action,
     })

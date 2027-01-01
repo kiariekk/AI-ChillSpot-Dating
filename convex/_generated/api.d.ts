@@ -9,11 +9,14 @@
  */
 
 import type * as files from "../files.js";
+import type * as lib_auth from "../lib/auth.js";
 import type * as lib_compatibility from "../lib/compatibility.js";
 import type * as lib_distance from "../lib/distance.js";
 import type * as lib_openai from "../lib/openai.js";
 import type * as lib_photos from "../lib/photos.js";
+import type * as lib_profiles from "../lib/profiles.js";
 import type * as lib_utils from "../lib/utils.js";
+import type * as lib_validation from "../lib/validation.js";
 import type * as matches from "../matches.js";
 import type * as messages from "../messages.js";
 import type * as sampleData_demoConversations from "../sampleData/demoConversations.js";
@@ -30,11 +33,14 @@ import type {
 
 declare const fullApi: ApiFromModules<{
   files: typeof files;
+  "lib/auth": typeof lib_auth;
   "lib/compatibility": typeof lib_compatibility;
   "lib/distance": typeof lib_distance;
   "lib/openai": typeof lib_openai;
   "lib/photos": typeof lib_photos;
+  "lib/profiles": typeof lib_profiles;
   "lib/utils": typeof lib_utils;
+  "lib/validation": typeof lib_validation;
   matches: typeof matches;
   messages: typeof messages;
   "sampleData/demoConversations": typeof sampleData_demoConversations;

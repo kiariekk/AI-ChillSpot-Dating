@@ -1,6 +1,7 @@
 import Slider from "@react-native-community/slider";
-import { StyleSheet, Text, View } from "react-native";
+import { StyleSheet, View } from "react-native";
 
+import { Text } from "@/components/ui/Text";
 import { hapticSelection } from "@/lib/haptics";
 import { useAppTheme } from "@/lib/theme";
 
@@ -110,7 +111,7 @@ const styles = StyleSheet.create({
     marginTop: -8,
   },
   endLabel: {
-    fontSize: 12,
+    fontSize: 13,
     fontWeight: "500",
   },
 });

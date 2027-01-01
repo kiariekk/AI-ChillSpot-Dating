@@ -4,10 +4,10 @@ import { useState } from "react";
 import {
     Pressable,
     StyleSheet,
-    TextInput,
     View,
 } from "react-native";
 
+import { TextInput } from "@/components/ui/Text";
 import { GlassView, supportsGlassEffect } from "@/lib/glass";
 import { hapticMessageSent } from "@/lib/haptics";
 import { useAppTheme } from "@/lib/theme";

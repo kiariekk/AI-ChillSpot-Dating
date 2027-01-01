@@ -6,17 +6,18 @@ import {
   FlatList,
   ListViewToken,
   StyleSheet,
-  Text,
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
+import { Text } from "@/components/ui/Text";
 import { GlassHeader } from "@/components/glass";
 import { DailyPickCard, MatchModal } from "@/components/matches";
 import { Countdown, EmptyState, LoadingScreen } from "@/components/ui";
 
 import { api } from "@/convex/_generated/api";
-import { Doc, Id } from "@/convex/_generated/dataModel";
+import { Id } from "@/convex/_generated/dataModel";
+import type { PublicProfile } from "@/convex/lib/profiles";
 import { CARD_SPACING, CARD_WIDTH } from "@/lib/constants";
 import { useCurrentUser } from "@/hooks/useCurrentUser";
 import { AdaptiveGlassView } from "@/lib/glass";
@@ -29,7 +30,7 @@ interface DailyPickWithUser {
   aiExplanation: string;
   sharedInterests: string[];
   status: "pending" | "liked" | "passed";
-  user: Doc<"users">;
+  user: PublicProfile;
 }
 
 interface DailyPicksData {
@@ -48,7 +49,7 @@ export default function DailyPicksScreen() {
   // Get daily picks
   const dailyPicks = useQuery(
     api.matches.getDailyPicks,
-    currentUser?._id ? { userId: currentUser._id } : "skip"
+    currentUser ? {} : "skip"
   ) as DailyPicksData | null | undefined;
 
   // Actions
@@ -58,7 +59,7 @@ export default function DailyPicksScreen() {
   // State
   const [isGenerating, setIsGenerating] = useState(false);
   const [currentIndex, setCurrentIndex] = useState(0);
-  const [matchedUser, setMatchedUser] = useState<Doc<"users"> | null>(null);
+  const [matchedUser, setMatchedUser] = useState<PublicProfile | null>(null);
   const [matchId, setMatchId] = useState<Id<"matches"> | null>(null);
   const [showMatchModal, setShowMatchModal] = useState(false);
   const [isProcessing, setIsProcessing] = useState(false);
@@ -71,7 +72,7 @@ export default function DailyPicksScreen() {
       if (dailyPicks === null && currentUser?._id && !isGenerating) {
         setIsGenerating(true);
         try {
-          await generateDailyPicks({ userId: currentUser._id });
+          await generateDailyPicks();
         } catch (error) {
           console.error("Failed to generate daily picks:", error);
         } finally {
@@ -109,7 +110,6 @@ export default function DailyPicksScreen() {
 
     try {
       const result = await actOnDailyPick({
-        userId: currentUser._id,
         pickedUserId: pick.pickedUserId,
         action: "like",
       });

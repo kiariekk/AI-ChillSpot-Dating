@@ -1,4 +1,3 @@
-import { useUser } from "@clerk/clerk-expo";
 import { Ionicons } from "@expo/vector-icons";
 import { useMutation, useQuery } from "convex/react";
 import { Stack, useLocalSearchParams, useRouter } from "expo-router";
@@ -13,9 +12,10 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { ChatHeader, ChatInput, EmptyChatState, MessageList } from "@/components/chat";
-import { KeyboardAwareView } from "@/components/ui";
+import { EmptyState, KeyboardAwareView } from "@/components/ui";
 import { api } from "@/convex/_generated/api";
 import { Id } from "@/convex/_generated/dataModel";
+import { useCurrentUser } from "@/hooks/useCurrentUser";
 import { useOptimisticMessages } from "@/hooks/useOptimisticMessages";
 import { useAppTheme } from "@/lib/theme";
 
@@ -23,27 +23,21 @@ export default function ChatScreen() {
   const { colors } = useAppTheme();
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
-  const { user: clerkUser } = useUser();
+  const { currentUser } = useCurrentUser();
   const flatListRef = useRef<FlatList>(null);
 
   const matchId = id as Id<"matches">;
 
-  // Get current user
-  const currentUser = useQuery(
-    api.users.getByClerkId,
-    clerkUser?.id ? { clerkId: clerkUser.id } : "skip"
-  );
-
-  // Get match details
+  // Get match details (null if this isn't one of our matches)
   const matchDetails = useQuery(
     api.matches.getMatchWithUsers,
-    matchId ? { matchId } : "skip"
+    currentUser && matchId ? { matchId } : "skip"
   );
 
   // Get messages (real-time subscription)
   const serverMessages = useQuery(
     api.messages.getMessages,
-    matchId ? { matchId } : "skip"
+    currentUser && matchId ? { matchId } : "skip"
   );
 
   // Mutations
@@ -70,8 +64,8 @@ export default function ChatScreen() {
 
   // Mark messages as read when viewing
   useEffect(() => {
-    if (matchId && currentUser?._id) {
-      markAsRead({ matchId, userId: currentUser._id });
+    if (matchId && currentUser?._id && serverMessages) {
+      markAsRead({ matchId });
     }
   }, [matchId, currentUser?._id, serverMessages?.length]);
 
@@ -117,6 +111,33 @@ export default function ChatScreen() {
           <View style={styles.loadingContainer}>
             <ActivityIndicator size="large" color={colors.primary} />
           </View>
+        </SafeAreaView>
+      </>
+    );
+  }
+
+  // Not one of our matches, or it no longer exists
+  if (!matchDetails) {
+    return (
+      <>
+        <Stack.Screen
+          options={{
+            headerShown: true,
+            headerTitle: "",
+            headerLeft: () => BackButton,
+            headerStyle: { backgroundColor: colors.background },
+            headerShadowVisible: false,
+          }}
+        />
+        <SafeAreaView
+          style={[styles.container, { backgroundColor: colors.background }]}
+          edges={["bottom"]}
+        >
+          <EmptyState
+            icon="chatbubble-ellipses-outline"
+            title="This chat isn't available"
+            subtitle="Go back to see your other chats"
+          />
         </SafeAreaView>
       </>
     );

@@ -1,12 +1,18 @@
-import { v } from "convex/values";
+import { ConvexError, v } from "convex/values";
 import { mutation, query } from "./_generated/server";
-import { withResolvedPhotos } from "./lib/photos";
+import { getMatchForUser, requireUser } from "./lib/auth";
+import { toPublicProfile } from "./lib/profiles";
 import { getAllMatchesForUser, getOtherUserId } from "./lib/utils";
+import { validMessage } from "./lib/validation";
 
-// Get messages for a match
+// Get messages for one of the signed-in user's matches.
+// Returns null if the match isn't theirs.
 export const getMessages = query({
   args: { matchId: v.id("matches") },
   handler: async (ctx, args) => {
+    const user = await requireUser(ctx);
+    if (!(await getMatchForUser(ctx, args.matchId, user._id))) return null;
+
     return await ctx.db
       .query("messages")
       .withIndex("by_match_and_time", (q) => q.eq("matchId", args.matchId))
@@ -14,45 +20,43 @@ export const getMessages = query({
   },
 });
 
-// Send a message
+// Send a message as the signed-in user
 export const sendMessage = mutation({
   args: {
     matchId: v.id("matches"),
-    senderId: v.id("users"),
     content: v.string(),
   },
   handler: async (ctx, args) => {
-    // Verify the sender is part of this match
-    const match = await ctx.db.get(args.matchId);
-    if (!match) throw new Error("Match not found");
-
-    if (match.user1Id !== args.senderId && match.user2Id !== args.senderId) {
-      throw new Error("Not authorized to send messages in this match");
+    const user = await requireUser(ctx);
+    if (!(await getMatchForUser(ctx, args.matchId, user._id))) {
+      throw new ConvexError("This chat isn't available");
     }
 
     return await ctx.db.insert("messages", {
       matchId: args.matchId,
-      senderId: args.senderId,
-      content: args.content,
+      senderId: user._id,
+      content: validMessage(args.content),
       createdAt: Date.now(),
       read: false,
     });
   },
 });
 
-// Mark messages as read
+// Mark messages sent to the signed-in user as read
 export const markAsRead = mutation({
-  args: {
-    matchId: v.id("matches"),
-    userId: v.id("users"),
-  },
+  args: { matchId: v.id("matches") },
   handler: async (ctx, args) => {
+    const user = await requireUser(ctx);
+    if (!(await getMatchForUser(ctx, args.matchId, user._id))) {
+      throw new ConvexError("This chat isn't available");
+    }
+
     const messages = await ctx.db
       .query("messages")
       .withIndex("by_match", (q) => q.eq("matchId", args.matchId))
       .filter((q) =>
         q.and(
-          q.neq(q.field("senderId"), args.userId),
+          q.neq(q.field("senderId"), user._id),
           q.eq(q.field("read"), false)
         )
       )
@@ -64,11 +68,12 @@ export const markAsRead = mutation({
   },
 });
 
-// Get unread message count for a user
+// Get unread message count for the signed-in user
 export const getUnreadCount = query({
-  args: { userId: v.id("users") },
-  handler: async (ctx, args) => {
-    const allMatches = await getAllMatchesForUser(ctx, args.userId);
+  args: {},
+  handler: async (ctx) => {
+    const user = await requireUser(ctx);
+    const allMatches = await getAllMatchesForUser(ctx, user._id);
 
     let unreadCount = 0;
 
@@ -78,7 +83,7 @@ export const getUnreadCount = query({
         .withIndex("by_match", (q) => q.eq("matchId", match._id))
         .filter((q) =>
           q.and(
-            q.neq(q.field("senderId"), args.userId),
+            q.neq(q.field("senderId"), user._id),
             q.eq(q.field("read"), false),
           ),
         )
@@ -93,16 +98,15 @@ export const getUnreadCount = query({
 
 // Get last message for each match (for chat list preview)
 export const getMatchesWithLastMessage = query({
-  args: { userId: v.id("users") },
-  handler: async (ctx, args) => {
-    const allMatches = await getAllMatchesForUser(ctx, args.userId);
+  args: {},
+  handler: async (ctx) => {
+    const user = await requireUser(ctx);
+    const allMatches = await getAllMatchesForUser(ctx, user._id);
 
     const matchesWithDetails = await Promise.all(
       allMatches.map(async (match) => {
-        const otherUserId = getOtherUserId(match, args.userId);
+        const otherUserId = getOtherUserId(match, user._id);
         const otherUser = await ctx.db.get(otherUserId);
-        // Resolve photo URLs for the other user
-        const otherUserWithPhotos = await withResolvedPhotos(ctx, otherUser);
 
         const messages = await ctx.db
           .query("messages")
@@ -117,7 +121,7 @@ export const getMatchesWithLastMessage = query({
           .withIndex("by_match", (q) => q.eq("matchId", match._id))
           .filter((q) =>
             q.and(
-              q.neq(q.field("senderId"), args.userId),
+              q.neq(q.field("senderId"), user._id),
               q.eq(q.field("read"), false),
             ),
           )
@@ -125,7 +129,7 @@ export const getMatchesWithLastMessage = query({
 
         return {
           ...match,
-          otherUser: otherUserWithPhotos,
+          otherUser: otherUser && (await toPublicProfile(ctx, otherUser)),
           lastMessage,
           unreadCount: unreadCount.length,
         };

@@ -1,6 +1,7 @@
 import DateTimePicker from "@react-native-community/datetimepicker";
-import { Platform, StyleSheet, Text, View } from "react-native";
+import { Platform, StyleSheet, View } from "react-native";
 
+import { Text } from "@/components/ui/Text";
 import {
   calculateAgeFromDate,
   getDefaultDateOfBirth,

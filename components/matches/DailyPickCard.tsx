@@ -6,20 +6,20 @@ import {
   Image,
   ScrollView,
   StyleSheet,
-  Text,
   TouchableOpacity,
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { Text } from "@/components/ui/Text";
 import { PhotoIndicators, PhotoTapZones } from "@/components/ui";
-import { Doc } from "@/convex/_generated/dataModel";
+import type { PublicProfile } from "@/convex/lib/profiles";
 import { SCREEN_HEIGHT } from "@/lib/constants";
 import { hapticButtonPress } from "@/lib/haptics";
 import { useAppTheme } from "@/lib/theme";
 
 interface DailyPickCardProps {
-  user: Doc<"users">;
+  user: PublicProfile;
   matchScore: number;
   aiExplanation: string;
   sharedInterests: string[];
@@ -323,7 +323,7 @@ const styles = StyleSheet.create({
     fontWeight: "700",
   },
   aiLabel: {
-    fontSize: 11,
+    fontSize: 13,
     fontWeight: "700",
     textTransform: "uppercase",
     letterSpacing: 1.5,
@@ -352,7 +352,7 @@ const styles = StyleSheet.create({
     marginBottom: 10,
   },
   sharedLabel: {
-    fontSize: 12,
+    fontSize: 13,
     fontWeight: "600",
     textTransform: "uppercase",
     letterSpacing: 0.5,
@@ -392,7 +392,7 @@ const styles = StyleSheet.create({
     padding: 20,
   },
   sectionTitle: {
-    fontSize: 11,
+    fontSize: 13,
     fontWeight: "700",
     letterSpacing: 1.5,
     marginBottom: 12,

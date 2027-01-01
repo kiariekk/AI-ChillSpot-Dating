@@ -1,6 +1,7 @@
 import { GlassView } from "expo-glass-effect";
-import { StyleSheet, TextInput, TextInputProps, View } from "react-native";
+import { StyleSheet, TextInputProps, View } from "react-native";
 
+import { TextInput } from "@/components/ui/Text";
 import { useAppTheme } from "@/lib/theme";
 
 type GlassTextAreaProps = Omit<TextInputProps, "style">;

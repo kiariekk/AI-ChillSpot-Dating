@@ -1,7 +1,7 @@
 import { api } from "@/convex/_generated/api";
 import { Id } from "@/convex/_generated/dataModel";
 import { useAppTheme } from "@/lib/theme";
-import { useQuery } from "convex/react";
+import { useConvexAuth, useQuery } from "convex/react";
 import { ActivityIndicator, Image, StyleSheet, View } from "react-native";
 
 interface PhotoItemProps {
@@ -11,6 +11,7 @@ interface PhotoItemProps {
 
 export function PhotoItem({ storageId, style }: PhotoItemProps) {
   const { colors } = useAppTheme();
+  const { isAuthenticated } = useConvexAuth();
   
   // Check if it's already a displayable URI (local file, http, or https)
   const isDirectUri = 
@@ -21,7 +22,7 @@ export function PhotoItem({ storageId, style }: PhotoItemProps) {
   
   const url = useQuery(
     api.files.getUrl,
-    isDirectUri ? "skip" : { storageId: storageId as Id<"_storage"> }
+    isDirectUri || !isAuthenticated ? "skip" : { storageId: storageId as Id<"_storage"> }
   );
 
   const displayUri = isDirectUri ? storageId : url;

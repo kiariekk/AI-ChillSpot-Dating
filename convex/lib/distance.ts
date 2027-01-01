@@ -67,6 +67,28 @@ function toRadians(degrees: number): number {
   return degrees * (Math.PI / 180);
 }
 
+interface Coordinates {
+  latitude: number;
+  longitude: number;
+}
+
+// 0.01 degrees, which is about 1 km in Kenya
+const GRID_STEPS_PER_DEGREE = 100;
+
+/**
+ * Snap a location to a grid of about 1 km. Every comparison between two people
+ * goes through this, so nobody can narrow down where someone is by changing
+ * their own location or distance setting and watching who appears.
+ */
+export function approximateLocation(location: Coordinates): Coordinates {
+  const snap = (degrees: number) =>
+    Math.round(degrees * GRID_STEPS_PER_DEGREE) / GRID_STEPS_PER_DEGREE;
+  return {
+    latitude: snap(location.latitude),
+    longitude: snap(location.longitude),
+  };
+}
+
 /**
  * Check if a user is within a maximum distance
  * @param userLocation User's location
@@ -85,18 +107,14 @@ export function isWithinDistance(
   // If either user doesn't have location, don't filter them out
   if (!userLocation || !targetLocation) return true;
 
-  const distance = calculateDistanceMiles(
-    userLocation.latitude,
-    userLocation.longitude,
-    targetLocation.latitude,
-    targetLocation.longitude
-  );
+  const distance = getDistanceBetweenUsers(userLocation, targetLocation);
 
-  return distance <= maxDistanceMiles;
+  return distance === null || distance <= maxDistanceMiles;
 }
 
 /**
- * Get distance between two users (returns null if location unavailable)
+ * Get the approximate distance between two users in miles (returns null if
+ * location unavailable)
  */
 export function getDistanceBetweenUsers(
   userLocation: { latitude: number; longitude: number } | undefined,
@@ -104,10 +122,13 @@ export function getDistanceBetweenUsers(
 ): number | null {
   if (!userLocation || !targetLocation) return null;
 
+  const from = approximateLocation(userLocation);
+  const to = approximateLocation(targetLocation);
+
   return calculateDistanceMiles(
-    userLocation.latitude,
-    userLocation.longitude,
-    targetLocation.latitude,
-    targetLocation.longitude
+    from.latitude,
+    from.longitude,
+    to.latitude,
+    to.longitude
   );
 }

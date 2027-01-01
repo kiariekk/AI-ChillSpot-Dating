@@ -1,6 +1,7 @@
 import { Ionicons } from "@expo/vector-icons";
-import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { StyleSheet, TouchableOpacity, View } from "react-native";
 
+import { Text } from "@/components/ui/Text";
 import { GlassView, supportsGlassEffect } from "@/lib/glass";
 import { hapticSelection } from "@/lib/haptics";
 import { AppColors, useAppTheme } from "@/lib/theme";

@@ -1,6 +1,8 @@
 import { intervalToDuration } from "date-fns";
 import { useEffect, useState } from "react";
-import { Text, TextStyle } from "react-native";
+import { TextStyle } from "react-native";
+
+import { Text } from "@/components/ui/Text";
 
 interface CountdownProps {
   /** Target timestamp (ms) to count down to */

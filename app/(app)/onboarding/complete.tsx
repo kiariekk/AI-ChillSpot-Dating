@@ -1,9 +1,8 @@
-import { useUser } from "@clerk/clerk-expo";
 import { Ionicons } from "@expo/vector-icons";
 import { useAction } from "convex/react";
 import { useLocalSearchParams } from "expo-router";
 import { useEffect, useState } from "react";
-import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, StyleSheet, View } from "react-native";
 import Animated, {
     Easing,
     FadeIn,
@@ -16,13 +15,13 @@ import Animated, {
 } from "react-native-reanimated";
 import { SafeAreaView } from "react-native-safe-area-context";
 
+import { AnimatedText, Text } from "@/components/ui/Text";
 import { api } from "@/convex/_generated/api";
 import { hapticSuccess } from "@/lib/haptics";
 import { useAppTheme } from "@/lib/theme";
 
 export default function CompleteScreen() {
   const params = useLocalSearchParams();
-  const { user } = useUser();
   const { colors } = useAppTheme();
 
   const [status, setStatus] = useState<"creating" | "generating" | "done" | "error">("creating");
@@ -47,8 +46,6 @@ export default function CompleteScreen() {
 
   useEffect(() => {
     const createUserProfile = async () => {
-      if (!user) return;
-
       try {
         setStatus("creating");
 
@@ -71,7 +68,6 @@ export default function CompleteScreen() {
         setStatus("generating");
 
         await createProfile({
-          clerkId: user.id,
           name: `${firstName} ${lastName}`,
           dateOfBirth,
           gender: gender.toLowerCase(),
@@ -97,7 +93,7 @@ export default function CompleteScreen() {
     };
 
     createUserProfile();
-  }, [user]);
+  }, []);
 
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]}>
@@ -107,18 +103,18 @@ export default function CompleteScreen() {
             <Animated.View entering={FadeInDown.delay(100).duration(500)} style={[styles.iconContainer, { backgroundColor: colors.primaryContainer }]}>
               <Ionicons name="checkmark-circle" size={48} color={colors.primary} />
             </Animated.View>
-            <Animated.Text
+            <AnimatedText
               entering={FadeInDown.delay(200).duration(500)}
               style={[styles.successTitle, { color: colors.onBackground }]}
             >
               You're all set!
-            </Animated.Text>
-            <Animated.Text
+            </AnimatedText>
+            <AnimatedText
               entering={FadeInDown.delay(300).duration(500)}
               style={[styles.successSubtitle, { color: colors.onSurfaceVariant }]}
             >
               Get ready to find your perfect match
-            </Animated.Text>
+            </AnimatedText>
           </Animated.View>
         ) : status === "error" ? (
           <Animated.View entering={FadeIn.duration(500)} style={styles.errorContainer}>
@@ -143,20 +139,20 @@ export default function CompleteScreen() {
                 />
               </View>
             </Animated.View>
-            <Animated.Text
+            <AnimatedText
               entering={FadeInUp.delay(200).duration(500)}
               style={[styles.loadingTitle, { color: colors.onBackground }]}
             >
               {status === "creating" ? "Creating your profile..." : "Generating AI magic..."}
-            </Animated.Text>
-            <Animated.Text
+            </AnimatedText>
+            <AnimatedText
               entering={FadeInUp.delay(300).duration(500)}
               style={[styles.loadingSubtitle, { color: colors.onSurfaceVariant }]}
             >
               {status === "creating"
                 ? "Setting up your account"
                 : "Building your match profile with AI"}
-            </Animated.Text>
+            </AnimatedText>
             <ActivityIndicator
               size="small"
               color={colors.primary}

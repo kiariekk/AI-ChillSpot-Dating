@@ -1,4 +1,5 @@
 export { Collapsible } from "./collapsible";
+export { ConnectionProblem } from "./ConnectionProblem";
 export { Countdown } from "./Countdown";
 export { EmptyState } from "./EmptyState";
 export { HeaderIcon } from "./HeaderIcon";

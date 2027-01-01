@@ -1,9 +1,10 @@
 import Slider from "@react-native-community/slider";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useState } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { ScrollView, StyleSheet, View } from "react-native";
 import Animated, { FadeInDown, FadeInUp } from "react-native-reanimated";
 
+import { Text } from "@/components/ui/Text";
 import { GlassButton } from "@/components/glass";
 import { HeaderIcon } from "@/components/ui";
 import { AdaptiveGlassView } from "@/lib/glass";
@@ -43,7 +44,11 @@ export default function AgeRangeScreen() {
 
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
-      <View style={styles.content}>
+      <ScrollView
+        style={styles.scroll}
+        contentContainerStyle={styles.content}
+        showsVerticalScrollIndicator={false}
+      >
         <Animated.View entering={FadeInDown.delay(100).duration(500)} style={styles.questionContainer}>
           <HeaderIcon icon="options-outline" />
           <Text style={[styles.title, { color: colors.onBackground }]}>Age range</Text>
@@ -90,7 +95,7 @@ export default function AgeRangeScreen() {
             />
           </View>
         </Animated.View>
-      </View>
+      </ScrollView>
 
       <Animated.View entering={FadeInUp.delay(300).duration(500)} style={styles.footer}>
         <GlassButton onPress={handleContinue} label="Continue" />
@@ -101,7 +106,8 @@ export default function AgeRangeScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  content: { flex: 1, paddingHorizontal: 24, paddingTop: 24 },
+  scroll: { flex: 1 },
+  content: { paddingHorizontal: 24, paddingTop: 24, paddingBottom: 16 },
   questionContainer: { marginBottom: 40 },
   title: { fontSize: 32, fontWeight: "700", marginBottom: 8, letterSpacing: -0.5 },
   subtitle: { fontSize: 17, lineHeight: 24 },

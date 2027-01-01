@@ -13,12 +13,11 @@ export type OptimisticMessage = Omit<Doc<"messages">, "_id" | "_creationTime"> &
 export type Message = Doc<"messages"> | OptimisticMessage;
 
 interface UseOptimisticMessagesOptions {
-  serverMessages: Doc<"messages">[] | undefined;
+  serverMessages: Doc<"messages">[] | null | undefined;
   matchId: Id<"matches">;
   senderId: Id<"users"> | undefined;
   sendMessage: (args: {
     matchId: Id<"matches">;
-    senderId: Id<"users">;
     content: string;
   }) => Promise<Id<"messages">>;
 }
@@ -101,7 +100,6 @@ export function useOptimisticMessages({
     try {
       await sendMessage({
         matchId,
-        senderId,
         content,
       });
     } catch (error) {
