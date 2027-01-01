@@ -38,7 +38,7 @@ export function ChatInput({ onSend, disabled = false }: ChatInputProps) {
         <GlassView style={styles.glassContainer} glassEffectStyle="regular">
           <View style={styles.inputRow}>
             <TextInput
-              style={[styles.input, { color: colors.onSurface }]}
+              style={[styles.input, styles.glassInput, { color: colors.onSurface }]}
               placeholder="Type a message..."
               placeholderTextColor={colors.onSurfaceVariant}
               value={message}
@@ -156,12 +156,16 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   input: {
-    flex: 1,
     fontSize: 16,
     lineHeight: 22,
     maxHeight: 100,
     paddingHorizontal: 16,
     paddingVertical: 10,
+  },
+  // Only for the glass version, where the input sits directly in the row. In the
+  // fallback's column container, flex: 1 would collapse its height and hide the text.
+  glassInput: {
+    flex: 1,
   },
   sendButtonWrapper: {
     borderRadius: 22,
@@ -200,7 +204,6 @@ const styles = StyleSheet.create({
     flex: 1,
     borderRadius: 20,
     paddingHorizontal: 16,
-    paddingVertical: 10,
     maxHeight: 120,
   },
   fallbackSendButton: {
