@@ -1,7 +1,6 @@
 import { useSignUp } from "@clerk/clerk-expo";
 import { LinearGradient } from "expo-linear-gradient";
 import { Link, router } from "expo-router";
-import { SymbolView } from "expo-symbols";
 import { useState } from "react";
 import {
   KeyboardAvoidingView,
@@ -26,10 +25,9 @@ import Animated, {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { CodeVerification } from "@/components/auth";
+import { IconSymbol } from "@/components/ui/icon-symbol";
 import { hapticButtonPress } from "@/lib/haptics";
 import { shadowPrimary } from "@/lib/styles/shadows";
-
-const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 
 // Floating heart decoration component
 function FloatingHeart({
@@ -73,7 +71,7 @@ function FloatingHeart({
         animatedStyle,
       ]}
     >
-      <SymbolView name="heart.fill" size={size} tintColor="#FF6B6B" />
+      <IconSymbol name="heart.fill" size={size} color="#FF6B6B" />
     </Animated.View>
   );
 }
@@ -194,7 +192,7 @@ export default function SignUpScreen() {
                 { opacity: pressed ? 0.7 : 1 },
               ]}
             >
-              <SymbolView name="chevron.left" size={20} tintColor="#1A1A1A" />
+              <IconSymbol name="chevron.left" size={20} color="#1A1A1A" />
             </Pressable>
           </Animated.View>
 
@@ -210,7 +208,7 @@ export default function SignUpScreen() {
                 end={{ x: 1, y: 1 }}
                 style={styles.logoGradient}
               >
-                <SymbolView name="heart.fill" size={36} tintColor="#FFFFFF" />
+                <IconSymbol name="heart.fill" size={36} color="#FFFFFF" />
               </LinearGradient>
             </View>
             <Text style={styles.logoText}>Join Heartly</Text>
@@ -240,10 +238,10 @@ export default function SignUpScreen() {
               ]}
             >
               <View style={styles.inputIconContainer}>
-                <SymbolView
+                <IconSymbol
                   name="envelope.fill"
                   size={20}
-                  tintColor={emailFocused ? "#FF6B6B" : "#999999"}
+                  color={emailFocused ? "#FF6B6B" : "#999999"}
                 />
               </View>
               <TextInput
@@ -269,10 +267,10 @@ export default function SignUpScreen() {
                 ]}
               >
                 <View style={styles.inputIconContainer}>
-                  <SymbolView
+                  <IconSymbol
                     name="lock.fill"
                     size={20}
-                    tintColor={passwordFocused ? "#FF6B6B" : "#999999"}
+                    color={passwordFocused ? "#FF6B6B" : "#999999"}
                   />
                 </View>
                 <TextInput
@@ -290,10 +288,10 @@ export default function SignUpScreen() {
                   onPress={() => setShowPassword(!showPassword)}
                   style={styles.eyeButton}
                 >
-                  <SymbolView
+                  <IconSymbol
                     name={showPassword ? "eye.slash.fill" : "eye.fill"}
                     size={20}
-                    tintColor="#999999"
+                    color="#999999"
                   />
                 </Pressable>
               </View>
@@ -345,10 +343,10 @@ export default function SignUpScreen() {
                 entering={FadeInDown.duration(300)}
                 style={styles.errorContainer}
               >
-                <SymbolView
+                <IconSymbol
                   name="exclamationmark.triangle.fill"
                   size={16}
-                  tintColor="#DC2626"
+                  color="#DC2626"
                 />
                 <Text selectable style={styles.errorText}>
                   {error}
@@ -365,10 +363,10 @@ export default function SignUpScreen() {
             style={styles.bottomSection}
           >
             {/* Create Account Button */}
-            <AnimatedPressable
+            <Pressable
               onPress={handleSignUp}
               disabled={loading || !isValid}
-              style={({ pressed }: { pressed: boolean }) => [
+              style={({ pressed }) => [
                 styles.primaryButton,
                 {
                   opacity: loading || !isValid ? 0.6 : 1,
@@ -387,15 +385,15 @@ export default function SignUpScreen() {
                 ) : (
                   <>
                     <Text style={styles.buttonText}>Create Account</Text>
-                    <SymbolView
+                    <IconSymbol
                       name="arrow.right"
                       size={18}
-                      tintColor="#FFFFFF"
+                      color="#FFFFFF"
                     />
                   </>
                 )}
               </LinearGradient>
-            </AnimatedPressable>
+            </Pressable>
 
             {/* Divider */}
             <View style={styles.divider}>
@@ -407,7 +405,7 @@ export default function SignUpScreen() {
             {/* Social Buttons */}
             <View style={styles.socialButtons}>
               <Pressable style={styles.socialButton}>
-                <SymbolView name="apple.logo" size={22} tintColor="#1A1A1A" />
+                <IconSymbol name="apple.logo" size={22} color="#1A1A1A" />
               </Pressable>
               <Pressable style={styles.socialButton}>
                 <Text style={styles.googleText}>G</Text>

@@ -1,7 +1,6 @@
 import { useSignIn } from "@clerk/clerk-expo";
 import { LinearGradient } from "expo-linear-gradient";
 import { Link } from "expo-router";
-import { SymbolView } from "expo-symbols";
 import { useState } from "react";
 import {
   KeyboardAvoidingView,
@@ -26,10 +25,9 @@ import Animated, {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { CodeVerification } from "@/components/auth";
+import { IconSymbol } from "@/components/ui/icon-symbol";
 import { hapticButtonPress } from "@/lib/haptics";
 import { shadowPrimary } from "@/lib/styles/shadows";
-
-const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 
 // Floating heart decoration component
 function FloatingHeart({
@@ -74,7 +72,7 @@ function FloatingHeart({
         animatedStyle,
       ]}
     >
-      <SymbolView name="heart.fill" size={size} tintColor="#FF6B6B" />
+      <IconSymbol name="heart.fill" size={size} color="#FF6B6B" />
     </Animated.View>
   );
 }
@@ -192,7 +190,7 @@ export default function SignInScreen() {
                 end={{ x: 1, y: 1 }}
                 style={styles.logoGradient}
               >
-                <SymbolView name="heart.fill" size={42} tintColor="#FFFFFF" />
+                <IconSymbol name="heart.fill" size={42} color="#FFFFFF" />
               </LinearGradient>
             </View>
             <Text style={styles.logoText}>Heartly</Text>
@@ -212,10 +210,10 @@ export default function SignInScreen() {
               ]}
             >
               <View style={styles.inputIconContainer}>
-                <SymbolView
+                <IconSymbol
                   name="envelope.fill"
                   size={20}
-                  tintColor={emailFocused ? "#FF6B6B" : "#999999"}
+                  color={emailFocused ? "#FF6B6B" : "#999999"}
                 />
               </View>
               <TextInput
@@ -240,10 +238,10 @@ export default function SignInScreen() {
               ]}
             >
               <View style={styles.inputIconContainer}>
-                <SymbolView
+                <IconSymbol
                   name="lock.fill"
                   size={20}
-                  tintColor={passwordFocused ? "#FF6B6B" : "#999999"}
+                  color={passwordFocused ? "#FF6B6B" : "#999999"}
                 />
               </View>
               <TextInput
@@ -261,10 +259,10 @@ export default function SignInScreen() {
                 onPress={() => setShowPassword(!showPassword)}
                 style={styles.eyeButton}
               >
-                <SymbolView
+                <IconSymbol
                   name={showPassword ? "eye.slash.fill" : "eye.fill"}
                   size={20}
-                  tintColor="#999999"
+                  color="#999999"
                 />
               </Pressable>
             </View>
@@ -280,10 +278,10 @@ export default function SignInScreen() {
                 entering={FadeInDown.duration(300)}
                 style={styles.errorContainer}
               >
-                <SymbolView
+                <IconSymbol
                   name="exclamationmark.triangle.fill"
                   size={16}
-                  tintColor="#DC2626"
+                  color="#DC2626"
                 />
                 <Text selectable style={styles.errorText}>
                   {error}
@@ -300,10 +298,10 @@ export default function SignInScreen() {
             style={styles.bottomSection}
           >
             {/* Sign In Button */}
-            <AnimatedPressable
+            <Pressable
               onPress={handleSignIn}
               disabled={loading || !isValid}
-              style={({ pressed }: { pressed: boolean }) => [
+              style={({ pressed }) => [
                 styles.primaryButton,
                 {
                   opacity: loading || !isValid ? 0.6 : 1,
@@ -322,15 +320,15 @@ export default function SignInScreen() {
                 ) : (
                   <>
                     <Text style={styles.buttonText}>Sign In</Text>
-                    <SymbolView
+                    <IconSymbol
                       name="arrow.right"
                       size={18}
-                      tintColor="#FFFFFF"
+                      color="#FFFFFF"
                     />
                   </>
                 )}
               </LinearGradient>
-            </AnimatedPressable>
+            </Pressable>
 
             {/* Sign Up Link */}
             <View style={styles.signUpContainer}>
