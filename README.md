@@ -307,7 +307,13 @@ In the Convex Dashboard, go to **Functions** tab and run:
 seed:seedDemoProfiles
 ```
 
-This creates 10 sample profiles for testing.
+This creates 54 sample profiles around Nairobi for testing. Profiles that already exist are skipped.
+
+To also give your own account matches, conversations and pending likes, finish onboarding in the app, then run this with your Clerk user ID:
+
+```bash
+npx convex run seed:seedActivityForUser '{"clerkId": "user_xxx"}'
+```
 
 #### 9. Run the App
 

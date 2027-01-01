@@ -9,6 +9,7 @@ import {
   calculateAge,
   getAllMatchesForUser,
 } from "./lib/utils";
+import { demoConversations } from "./sampleData/demoConversations";
 import { demoProfiles } from "./sampleData/demoProfiles";
 
 /**
@@ -18,7 +19,8 @@ import { demoProfiles } from "./sampleData/demoProfiles";
  *
  * CLI COMMANDS:
  *
- * 1. Seed demo profiles (creates 10 fake users with embeddings):
+ * 1. Seed demo profiles (creates 54 fake users around Nairobi, with embeddings).
+ *    Profiles that already exist are skipped, so it is safe to re-run:
  *    npx convex run seed:seedDemoProfiles
  *
  * 2. Seed swipes for a user (makes demo users like a specific user):
@@ -38,6 +40,9 @@ import { demoProfiles } from "./sampleData/demoProfiles";
  *
  *    For a specific user:
  *    npx convex run seed:clearDailyPicks '{"clerkId": "user_xxx"}'
+ *
+ * 6. Seed matches, conversations and pending likes for a user:
+ *    npx convex run seed:seedActivityForUser '{"clerkId": "user_xxx"}'
  *
  * =============================================================================
  */
@@ -88,7 +93,12 @@ export const seedDemoProfiles = action({
   handler: async (ctx): Promise<{ success: boolean; count: number }> => {
     let count = 0;
 
+    const existing = await ctx.runMutation(internal.seed.getAllDemoUsers, {});
+    const existingNames = new Set(existing.map((user) => user.name));
+
     for (const profile of demoProfiles) {
+      if (existingNames.has(profile.name)) continue;
+
       // Generate embedding for profile
       const profileText = buildProfileText(profile.bio, profile.interests);
 
@@ -327,6 +337,114 @@ export const seedSwipesForUser = action({
       likesCreated,
       targetUserName: targetUser.name,
       likedBy,
+    };
+  },
+});
+
+/**
+ * Seed matches (with conversations) and pending likes for a specific user.
+ * Only uses compatible demo users who have no swipes with the target yet.
+ *
+ * CLI: npx convex run seed:seedActivityForUser '{"clerkId": "user_xxx"}'
+ */
+export const seedActivityForUser = internalMutation({
+  args: {
+    clerkId: v.string(),
+    likeCount: v.optional(v.number()), // Pending likes to add on top of the matches (default: 4)
+  },
+  handler: async (ctx, args) => {
+    const target = await ctx.db
+      .query("users")
+      .withIndex("by_clerkId", (q) => q.eq("clerkId", args.clerkId))
+      .first();
+    if (!target) {
+      throw new Error(`User with clerkId "${args.clerkId}" not found`);
+    }
+
+    const sent = await ctx.db
+      .query("swipes")
+      .withIndex("by_swiper", (q) => q.eq("swiperId", target._id))
+      .collect();
+    const received = await ctx.db
+      .query("swipes")
+      .withIndex("by_swiped", (q) => q.eq("swipedId", target._id))
+      .collect();
+    const alreadySwiped = new Set([
+      ...sent.map((swipe) => swipe.swipedId),
+      ...received.map((swipe) => swipe.swiperId),
+    ]);
+
+    const available = (await ctx.db.query("users").collect()).filter(
+      (user) =>
+        user.clerkId.startsWith("demo_") &&
+        !alreadySwiped.has(user._id) &&
+        areUsersCompatible(target, user),
+    );
+    if (available.length === 0) {
+      throw new Error(
+        "No compatible demo users available. Run seedDemoProfiles first.",
+      );
+    }
+
+    const now = Date.now();
+    const minutesAgo = (minutes: number) => now - minutes * 60 * 1000;
+
+    // Mutual likes, a match, and the conversation that followed
+    const matchedUsers = available.slice(0, demoConversations.length);
+    let messagesCreated = 0;
+    for (const [index, demoUser] of matchedUsers.entries()) {
+      const { matchedMinutesAgo, messages } = demoConversations[index];
+      const matchedAt = minutesAgo(matchedMinutesAgo);
+
+      await ctx.db.insert("swipes", {
+        swiperId: demoUser._id,
+        swipedId: target._id,
+        action: "like",
+        createdAt: matchedAt - 60 * 60 * 1000,
+      });
+      await ctx.db.insert("swipes", {
+        swiperId: target._id,
+        swipedId: demoUser._id,
+        action: "like",
+        createdAt: matchedAt,
+      });
+      const matchId = await ctx.db.insert("matches", {
+        user1Id: target._id,
+        user2Id: demoUser._id,
+        matchedAt,
+      });
+
+      for (const message of messages) {
+        await ctx.db.insert("messages", {
+          matchId,
+          senderId: message.from === "demo" ? demoUser._id : target._id,
+          content: message.content,
+          createdAt: minutesAgo(message.minutesAgo),
+          read: !message.unread,
+        });
+        messagesCreated++;
+      }
+    }
+
+    // Likes still waiting on the target: liking these users back creates a match
+    const pendingLikes = available.slice(
+      matchedUsers.length,
+      matchedUsers.length + (args.likeCount ?? 4),
+    );
+    for (const demoUser of pendingLikes) {
+      await ctx.db.insert("swipes", {
+        swiperId: demoUser._id,
+        swipedId: target._id,
+        action: "like",
+        createdAt: now,
+      });
+    }
+
+    return {
+      matchedWith: matchedUsers.map((user) => user.name),
+      messagesCreated,
+      likedBy: pendingLikes.map((user) => user.name),
+      leftInFeed: available.length - matchedUsers.length,
     };
   },
 });
