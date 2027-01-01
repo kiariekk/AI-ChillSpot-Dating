@@ -1,4 +1,4 @@
-# Heartly - AI-Powered Dating App
+# ChillSpot - AI-Powered Dating App
 
 [![License: CC BY-NC 4.0](https://img.shields.io/badge/License-CC%20BY--NC%204.0-lightgrey.svg)](https://creativecommons.org/licenses/by-nc/4.0/)
 [![Expo SDK](https://img.shields.io/badge/Expo-SDK%2055-000020.svg?logo=expo)](https://expo.dev)
@@ -93,7 +93,7 @@ You'll also need accounts for these services:
 
 ## What Is This App?
 
-Think of Heartly as a **Tinder-style dating app with an AI matchmaker built in**. Instead of random swiping, the app uses OpenAI embeddings to find people with similar interests and personalities.
+Think of ChillSpot as a **Tinder-style dating app with an AI matchmaker built in**. Instead of random swiping, the app uses OpenAI embeddings to find people with similar interests and personalities.
 
 ### Key Concepts Explained
 
@@ -548,6 +548,8 @@ Ready to level up? Here are some features you can add:
 ---
 
 ## License & Legal
+
+ChillSpot is based on [Heartly](https://github.com/sonnysangha/AI-Dating-App-Expo-SDK-55-Clerk-Convex-OpenAI) by PAPAFAM / Sonny Sangha (https://www.papareact.com), with changes.
 
 This project is licensed under [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/).
 

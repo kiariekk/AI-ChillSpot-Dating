@@ -3,6 +3,7 @@ import { LinearGradient } from "expo-linear-gradient";
 import { Link } from "expo-router";
 import { useState } from "react";
 import {
+  Image,
   KeyboardAvoidingView,
   Pressable,
   ScrollView,
@@ -184,16 +185,13 @@ export default function SignInScreen() {
             style={styles.logoSection}
           >
             <View style={styles.logoContainer}>
-              <LinearGradient
-                colors={["#FF6B6B", "#FF8E8E"]}
-                start={{ x: 0, y: 0 }}
-                end={{ x: 1, y: 1 }}
-                style={styles.logoGradient}
-              >
-                <IconSymbol name="heart.fill" size={42} color="#FFFFFF" />
-              </LinearGradient>
+              <Image
+                source={require("@/assets/images/logo.png")}
+                style={styles.logoImage}
+                accessibilityLabel="ChillSpot logo"
+              />
             </View>
-            <Text style={styles.logoText}>Heartly</Text>
+            <Text style={styles.logoText}>ChillSpot</Text>
             <Text style={styles.logoTagline}>Find your perfect match</Text>
           </Animated.View>
 
@@ -358,14 +356,13 @@ const styles = StyleSheet.create({
   },
   logoContainer: {
     ...shadowPrimary,
+    borderRadius: 28,
   },
-  logoGradient: {
+  logoImage: {
     width: 88,
     height: 88,
     borderRadius: 28,
     borderCurve: "continuous",
-    justifyContent: "center",
-    alignItems: "center",
   },
   logoText: {
     fontSize: 32,
