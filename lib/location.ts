@@ -1,5 +1,6 @@
 import * as Location from "expo-location";
 import { useCallback, useEffect, useState } from "react";
+import { Platform } from "react-native";
 
 export interface LocationCoords {
   latitude: number;
@@ -65,12 +66,31 @@ export async function getCurrentLocation(): Promise<LocationCoords | null> {
 }
 
 /**
+ * Android only looks up place names when the app has location permission, so
+ * ask for it if we never have. iOS doesn't need permission for this.
+ * @returns Whether place names can be looked up
+ */
+async function ensureCanReverseGeocode(): Promise<boolean> {
+  if (Platform.OS !== "android") return true;
+
+  let status = await checkLocationPermission();
+  if (status === Location.PermissionStatus.UNDETERMINED) {
+    status = await requestLocationPermission();
+  }
+  return status === Location.PermissionStatus.GRANTED;
+}
+
+/**
  * Reverse geocode coordinates to get city/region information
  * @param coords Location coordinates
  * @returns Location info with city, region, country, and display name
  */
 export async function reverseGeocode(coords: LocationCoords): Promise<LocationInfo> {
   try {
+    if (!(await ensureCanReverseGeocode())) {
+      return { city: null, region: null, country: null, displayName: "Unknown location" };
+    }
+
     const results = await Location.reverseGeocodeAsync({
       latitude: coords.latitude,
       longitude: coords.longitude,
