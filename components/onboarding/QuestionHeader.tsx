@@ -6,7 +6,7 @@ import { useAppTheme } from "@/lib/theme";
 
 interface QuestionHeaderProps {
   /** Ionicons icon name (mutually exclusive with emoji) */
-  icon?: string;
+  icon?: React.ComponentProps<typeof HeaderIcon>["icon"];
   /** Emoji character (mutually exclusive with icon) */
   emoji?: string;
   /** Main title text */

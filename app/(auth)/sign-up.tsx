@@ -368,7 +368,7 @@ export default function SignUpScreen() {
             <AnimatedPressable
               onPress={handleSignUp}
               disabled={loading || !isValid}
-              style={({ pressed }) => [
+              style={({ pressed }: { pressed: boolean }) => [
                 styles.primaryButton,
                 {
                   opacity: loading || !isValid ? 0.6 : 1,

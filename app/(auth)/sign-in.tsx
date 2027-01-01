@@ -303,7 +303,7 @@ export default function SignInScreen() {
             <AnimatedPressable
               onPress={handleSignIn}
               disabled={loading || !isValid}
-              style={({ pressed }) => [
+              style={({ pressed }: { pressed: boolean }) => [
                 styles.primaryButton,
                 {
                   opacity: loading || !isValid ? 0.6 : 1,

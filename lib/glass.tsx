@@ -36,7 +36,7 @@ export const glassFallbackStyles = {
 interface AdaptiveGlassViewProps extends ViewProps {
   children: React.ReactNode;
   /** Glass effect style - defaults to "regular" */
-  glassEffectStyle?: "regular" | "prominent";
+  glassEffectStyle?: "regular" | "clear";
   /** Tint color for the glass effect */
   tintColor?: string;
   /** Background color to use when glass/blur is not available */

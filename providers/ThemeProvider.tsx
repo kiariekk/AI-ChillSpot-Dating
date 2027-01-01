@@ -3,7 +3,7 @@ import {
     DarkTheme,
     DefaultTheme,
     ThemeProvider as NavigationThemeProvider,
-} from "@react-navigation/native";
+} from "expo-router/react-navigation";
 
 interface ThemeProviderProps {
   children: React.ReactNode;

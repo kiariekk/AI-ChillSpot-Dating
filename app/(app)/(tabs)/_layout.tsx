@@ -1,6 +1,6 @@
 import { Ionicons } from "@expo/vector-icons";
 import { Tabs } from "expo-router";
-import { NativeTabs } from "expo-router/unstable-native-tabs";
+import { NativeTabs } from "expo-router/native-tabs";
 import { DynamicColorIOS } from "react-native";
 
 import { supportsGlassEffect } from "@/lib/glass";
@@ -89,7 +89,7 @@ export default function TabLayout() {
             <Ionicons
               name={focused ? "heart" : "heart-outline"}
               size={24}
-              color={color}
+              color={color as string}
             />
           ),
         }}
@@ -102,7 +102,7 @@ export default function TabLayout() {
             <Ionicons
               name={focused ? "sparkles" : "sparkles-outline"}
               size={24}
-              color={color}
+              color={color as string}
             />
           ),
         }}
@@ -115,7 +115,7 @@ export default function TabLayout() {
             <Ionicons
               name={focused ? "chatbubble" : "chatbubble-outline"}
               size={24}
-              color={color}
+              color={color as string}
             />
           ),
         }}
@@ -128,7 +128,7 @@ export default function TabLayout() {
             <Ionicons
               name={focused ? "person" : "person-outline"}
               size={24}
-              color={color}
+              color={color as string}
             />
           ),
         }}

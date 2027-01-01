@@ -1,1 +1,3 @@
 nodeLinker: hoisted
+# Warn about blocked dependency install scripts instead of failing the install
+strictDepBuilds: false

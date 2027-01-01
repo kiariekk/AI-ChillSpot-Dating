@@ -32,7 +32,7 @@ Developers learning:
 - Clerk authentication with protected routes
 - OpenAI vector embeddings for matching
 - Convex real-time subscriptions
-- Expo SDK 55 cutting-edge features
+- Expo SDK 58 cutting-edge features
 - Production-ready patterns
 
 </td>
@@ -163,7 +163,7 @@ Think of Heartly as a **Tinder-style dating app with an AI matchmaker built in**
 | **Real-time Backend** | Convex subscriptions, optimistic updates |
 | **AI Embeddings** | OpenAI `text-embedding-3-small` (1536 dimensions) |
 | **AI Explanations** | GPT-4o-mini for match compatibility explanations |
-| **Modern UI** | Expo SDK 55 Liquid Glass effects (iOS 26) |
+| **Modern UI** | Expo SDK 58 Liquid Glass effects (iOS 26) |
 | **Animations** | React Native Reanimated v4 for smooth transitions |
 | **Theming** | Material 3 dynamic color generation |
 | **Haptics** | Tactile feedback for all interactions |
@@ -221,7 +221,7 @@ flowchart TD
 
 Before you begin, make sure you have:
 
-- **Node.js 18+** - [Download](https://nodejs.org/)
+- **Node.js 22.13+** - [Download](https://nodejs.org/)
 - **pnpm** - Install with `npm install -g pnpm`
 - **iOS Simulator** or physical iOS device
 - **Clerk account** - [**Sign up for Clerk**](https://clerk.com) (handles all authentication)
