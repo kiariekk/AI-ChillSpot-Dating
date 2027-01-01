@@ -27,7 +27,6 @@
       "predictiveBackGestureEnabled": false,
       "permissions": [
         "android.permission.RECORD_AUDIO",
-        "android.permission.RECORD_AUDIO",
         "android.permission.ACCESS_FINE_LOCATION",
         "android.permission.ACCESS_COARSE_LOCATION"
       ],
@@ -76,8 +75,9 @@
     "extra": {
       "router": {},
       "eas": {
-        "projectId": "2ef4ee7e-794b-4764-b88f-b2c538b3fba5"
+        "projectId": "da2cd2f9-43f3-46be-b961-b1e39337e0d6"
       }
-    }
+    },
+    "owner": "kiariekk"
   }
 }

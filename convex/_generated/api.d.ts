@@ -16,6 +16,7 @@ import type * as lib_photos from "../lib/photos.js";
 import type * as lib_utils from "../lib/utils.js";
 import type * as matches from "../matches.js";
 import type * as messages from "../messages.js";
+import type * as sampleData_demoConversations from "../sampleData/demoConversations.js";
 import type * as sampleData_demoProfiles from "../sampleData/demoProfiles.js";
 import type * as seed from "../seed.js";
 import type * as swipes from "../swipes.js";
@@ -36,6 +37,7 @@ declare const fullApi: ApiFromModules<{
   "lib/utils": typeof lib_utils;
   matches: typeof matches;
   messages: typeof messages;
+  "sampleData/demoConversations": typeof sampleData_demoConversations;
   "sampleData/demoProfiles": typeof sampleData_demoProfiles;
   seed: typeof seed;
   swipes: typeof swipes;
