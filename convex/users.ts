@@ -10,16 +10,16 @@ import {
     query
 } from "./_generated/server";
 import { getCurrentUser, requireIdentity, requireUser } from "./lib/auth";
-import { isBlockedBetween } from "./lib/blocks";
 import { approximateLocation } from "./lib/distance";
 import { generateEmbedding } from "./lib/openai";
 import { withResolvedPhotos } from "./lib/photos";
 import { toOwnProfile, toPublicProfile } from "./lib/profiles";
 import { buildProfileText, calculateAge } from "./lib/utils";
 import { assertValidPhotos, assertValidProfile } from "./lib/validation";
+import { getVisibleUser } from "./lib/visibility";
 
 // Get the signed-in user's own profile (with resolved photo URLs).
-// Returns null before onboarding.
+// Returns null before onboarding. Works while suspended, so the app can say so.
 export const getCurrent = query({
   args: {},
   handler: async (ctx) => {
@@ -39,16 +39,14 @@ export const getCurrentRaw = query({
 });
 
 // Get another user's public profile (with resolved photo URLs).
-// Returns null if it doesn't exist or either person has blocked the other.
+// Returns null if it doesn't exist, is suspended, or either person has blocked
+// the other.
 export const get = query({
   args: { id: v.id("users") },
   handler: async (ctx, args) => {
     const currentUser = await requireUser(ctx);
-    const user = await ctx.db.get(args.id);
-    if (!user || (await isBlockedBetween(ctx, currentUser._id, user._id))) {
-      return null;
-    }
-    return await toPublicProfile(ctx, user);
+    const user = await getVisibleUser(ctx, currentUser._id, args.id);
+    return user ? await toPublicProfile(ctx, user) : null;
   },
 });
 

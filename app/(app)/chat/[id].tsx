@@ -126,6 +126,7 @@ export default function ChatScreen() {
             headerShown: true,
             headerTitle: "",
             headerLeft: () => BackButton,
+            headerRight: undefined, // The menu from before it became unavailable
             headerStyle: { backgroundColor: colors.background },
             headerShadowVisible: false,
           }}

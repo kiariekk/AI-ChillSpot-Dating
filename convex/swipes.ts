@@ -9,10 +9,10 @@ import {
   query,
 } from "./_generated/server";
 import { requireUser } from "./lib/auth";
-import { getHiddenUserIds, isBlockedBetween } from "./lib/blocks";
 import { areUsersCompatible } from "./lib/compatibility";
 import { getDistanceBetweenUsers } from "./lib/distance";
 import { PublicProfile, toPublicProfile } from "./lib/profiles";
+import { getHiddenUserIds, getVisibleUser, isActive } from "./lib/visibility";
 
 // Helper function to create a swipe and check for mutual match
 // Used by both createSwipe and createSwipeInternal to avoid code duplication
@@ -24,7 +24,7 @@ async function createSwipeAndCheckMatch(
     action: "like" | "reject";
   },
 ): Promise<{ matched: boolean; matchId: Id<"matches"> | null }> {
-  if (await isBlockedBetween(ctx, args.swiperId, args.swipedId)) {
+  if (!(await getVisibleUser(ctx, args.swiperId, args.swipedId))) {
     throw new ConvexError("That profile isn't available");
   }
 
@@ -84,7 +84,7 @@ export const createSwipe = mutation({
   ): Promise<{ matched: boolean; matchId?: Id<"matches"> }> => {
     const user = await requireUser(ctx);
 
-    if (args.swipedId === user._id || !(await ctx.db.get(args.swipedId))) {
+    if (args.swipedId === user._id) {
       throw new ConvexError("That profile isn't available");
     }
 
@@ -124,7 +124,7 @@ export const getLikesReceived = query({
       .filter((q) => q.eq(q.field("action"), "like"))
       .collect();
 
-    // Filter out blocked users and users we've already swiped on
+    // Filter out hidden users and users we've already swiped on
     const hiddenIds = await getHiddenUserIds(ctx, currentUser._id);
     const pendingLikes: PublicProfile[] = [];
 
@@ -140,7 +140,7 @@ export const getLikesReceived = query({
 
       if (!ourSwipe) {
         const user = await ctx.db.get(like.swiperId);
-        if (user) {
+        if (isActive(user)) {
           pendingLikes.push(await toPublicProfile(ctx, user));
         }
       }
@@ -179,8 +179,8 @@ export const getSwipeFeed = query({
       // Skip already swiped
       if (swipedIds.has(user._id)) continue;
 
-      // Skip anyone on either side of a block
-      if (hiddenIds.has(user._id)) continue;
+      // Skip suspended accounts and anyone on either side of a block
+      if (!isActive(user) || hiddenIds.has(user._id)) continue;
 
       // Check compatibility (gender, age, distance preferences)
       if (!areUsersCompatible(currentUser, user)) continue;

@@ -4,8 +4,8 @@ import { MutationCtx, QueryCtx } from "../_generated/server";
 /**
  * Get all matches for a user (queries both user1 and user2 indexes).
  * This handles the bidirectional nature of the matches table.
- * It includes blocked people, so use getVisibleMatches (blocks.ts) for anything
- * shown in the app.
+ * It includes blocked and suspended people, so use getVisibleMatches
+ * (visibility.ts) for anything shown in the app.
  */
 export async function getAllMatchesForUser(
   ctx: QueryCtx | MutationCtx,

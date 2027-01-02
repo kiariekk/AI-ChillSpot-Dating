@@ -36,8 +36,20 @@ export async function toPublicProfile(
   };
 }
 
-/** The caller's own profile, without the parts the app never needs. */
+/**
+ * The caller's own profile, without the parts the app never needs. A suspended
+ * person is told why, but the note stays private: it may mention who reported
+ * them.
+ */
 export function toOwnProfile(user: Doc<"users">) {
-  const { clerkId: _clerkId, embedding: _embedding, ...profile } = user;
-  return profile;
+  const {
+    clerkId: _clerkId,
+    embedding: _embedding,
+    suspension,
+    ...profile
+  } = user;
+  return {
+    ...profile,
+    suspension: suspension ? { reason: suspension.reason } : null,
+  };
 }

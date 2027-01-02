@@ -1,13 +1,12 @@
 import { ConvexError, v } from "convex/values";
 import { mutation, query } from "./_generated/server";
 import { getMatchForUser, requireUser } from "./lib/auth";
-import { getVisibleMatches } from "./lib/blocks";
 import { toPublicProfile } from "./lib/profiles";
-import { getOtherUserId } from "./lib/utils";
 import { validMessage } from "./lib/validation";
+import { getVisibleMatches } from "./lib/visibility";
 
 // Get messages for one of the signed-in user's matches.
-// Returns null if the match isn't theirs, or either person has blocked the other.
+// Returns null if the match isn't theirs, or they can't see the other person.
 export const getMessages = query({
   args: { matchId: v.id("matches") },
   handler: async (ctx, args) => {
@@ -78,7 +77,7 @@ export const getUnreadCount = query({
 
     let unreadCount = 0;
 
-    for (const match of allMatches) {
+    for (const { match } of allMatches) {
       const unreadMessages = await ctx.db
         .query("messages")
         .withIndex("by_match", (q) => q.eq("matchId", match._id))
@@ -105,10 +104,7 @@ export const getMatchesWithLastMessage = query({
     const allMatches = await getVisibleMatches(ctx, user._id);
 
     const matchesWithDetails = await Promise.all(
-      allMatches.map(async (match) => {
-        const otherUserId = getOtherUserId(match, user._id);
-        const otherUser = await ctx.db.get(otherUserId);
-
+      allMatches.map(async ({ match, otherUser }) => {
         const messages = await ctx.db
           .query("messages")
           .withIndex("by_match_and_time", (q) => q.eq("matchId", match._id))
@@ -130,7 +126,7 @@ export const getMatchesWithLastMessage = query({
 
         return {
           ...match,
-          otherUser: otherUser && (await toPublicProfile(ctx, otherUser)),
+          otherUser: await toPublicProfile(ctx, otherUser),
           lastMessage,
           unreadCount: unreadCount.length,
         };

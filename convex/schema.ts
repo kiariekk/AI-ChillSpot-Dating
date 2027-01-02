@@ -1,7 +1,7 @@
 import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
 
-// Why someone was reported. The app has a label for each one.
+// Why someone was reported or suspended. The app has wording for each one.
 export const reportReason = v.union(
   v.literal("fake"),
   v.literal("scam"),
@@ -36,10 +36,20 @@ export default defineSchema({
       })
     ),
     maxDistance: v.optional(v.number()), // in miles
+    // Set while the account is suspended (see safety.ts). The person is told the
+    // reason, but never the note.
+    suspension: v.optional(
+      v.object({
+        reason: reportReason,
+        note: v.string(),
+        suspendedAt: v.number(),
+      })
+    ),
     createdAt: v.number(),
     updatedAt: v.number(),
   })
     .index("by_clerkId", ["clerkId"])
+    .index("by_suspendedAt", ["suspension.suspendedAt"])
     .vectorIndex("by_embedding", {
       vectorField: "embedding",
       dimensions: 1536,

@@ -3,6 +3,7 @@ import { useConvexAuth } from "convex/react";
 import { Stack } from "expo-router";
 import { ActivityIndicator, StyleSheet, View } from "react-native";
 
+import { SuspendedScreen } from "@/components/safety";
 import { ConnectionProblem } from "@/components/ui";
 import { useCurrentUser } from "@/hooks/useCurrentUser";
 import { fontFamilyForWeight } from "@/lib/fonts";
@@ -25,6 +26,13 @@ export default function AppLayout() {
       <View style={[styles.loading, { backgroundColor: colors.background }]}>
         <ActivityIndicator size="large" color={colors.primary} />
       </View>
+    );
+  }
+
+  // Nothing else may load for a suspended account: the server refuses it all
+  if (profile?.suspension) {
+    return (
+      <SuspendedScreen userId={profile._id} reason={profile.suspension.reason} />
     );
   }
 

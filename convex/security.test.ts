@@ -472,6 +472,16 @@ async function setupBlocking() {
     }
   });
 
+  const forgetSwipesAndPicks = () =>
+    t.run(async (ctx) => {
+      for (const swipe of await ctx.db.query("swipes").collect()) {
+        await ctx.db.delete(swipe._id);
+      }
+      for (const picks of await ctx.db.query("dailyPicks").collect()) {
+        await ctx.db.delete(picks._id);
+      }
+    });
+
   /** Every place in the app where one person can see another. */
   const placesWhereSeen = async (
     viewer: typeof base.amina,
@@ -505,7 +515,7 @@ async function setupBlocking() {
       .filter(([, isSeen]) => isSeen)
       .map(([place]) => place);
   };
-  return { ...base, placesWhereSeen };
+  return { ...base, placesWhereSeen, forgetSwipesAndPicks };
 }
 
 describe("blocking", () => {
@@ -538,7 +548,8 @@ describe("blocking", () => {
   });
 
   test("stops messages, likes, picks and paid AI, both ways", async () => {
-    const { t, ids, amina, brian, placesWhereSeen } = await setupBlocking();
+    const { t, ids, amina, brian, placesWhereSeen, forgetSwipesAndPicks } =
+      await setupBlocking();
     // Start with no likes, so a new one isn't ignored for being a repeat
     await t.run(async (ctx) => {
       for (const swipe of await ctx.db.query("swipes").collect()) {
@@ -578,11 +589,7 @@ describe("blocking", () => {
     }
 
     // New picks leave out the blocked person, whichever side asks
-    await t.run(async (ctx) => {
-      for (const picks of await ctx.db.query("dailyPicks").collect()) {
-        await ctx.db.delete(picks._id);
-      }
-    });
+    await forgetSwipesAndPicks();
     await amina.action(api.matches.generateDailyPicks, {});
     await brian.action(api.matches.generateDailyPicks, {});
     const picked = await t.run(async (ctx) =>
@@ -699,6 +706,145 @@ describe("reporting", () => {
     });
     const left = await t.query(internal.safety.listOpenReports, {});
     expect(left.map((r) => r.reason)).toEqual(["scam", "fake"]);
+  });
+});
+
+describe("suspending an account", () => {
+  const because = { reason: "scam" as const, note: "Amina sent screenshots" };
+
+  test("hides them from everyone, and undoing it brings all back", async () => {
+    const { t, ids, amina, placesWhereSeen } = await setupBlocking();
+    const suspended = { userId: ids.brian };
+    expect(await placesWhereSeen(amina, ids.brian)).toHaveLength(10);
+
+    await t.mutation(internal.safety.suspendUser, { ...suspended, ...because });
+    expect(await placesWhereSeen(amina, ids.brian)).toEqual([]);
+    expect(await placesWhereSeen(amina, ids.eve)).toContain("discover");
+
+    await t.mutation(internal.safety.unsuspendUser, suspended);
+    expect(await placesWhereSeen(amina, ids.brian)).toHaveLength(10);
+  });
+
+  test("other people can't like, message or be matched with them", async () => {
+    const { t, ids, amina, placesWhereSeen, forgetSwipesAndPicks } =
+      await setupBlocking();
+    const matchId = ids.match;
+    await t.mutation(internal.safety.suspendUser, {
+      userId: ids.brian,
+      ...because,
+    });
+    await expect(
+      amina.mutation(api.messages.sendMessage, { matchId, content: "hi" }),
+    ).rejects.toThrow("This chat isn't available");
+    await expect(
+      amina.action(api.matches.actOnDailyPick, {
+        pickedUserId: ids.brian,
+        action: "like",
+      }),
+    ).rejects.toThrow("isn't available");
+    await expect(
+      amina.mutation(api.swipes.createSwipe, {
+        swipedId: ids.brian,
+        action: "like",
+      }),
+    ).rejects.toThrow("isn't available");
+
+    await forgetSwipesAndPicks();
+    expect(await placesWhereSeen(amina, ids.brian)).toEqual([]);
+    await amina.action(api.matches.generateDailyPicks, {});
+    const picks = await amina.query(api.matches.getDailyPicks, {});
+    expect(picks?.picks.map((pick) => pick.pickedUserId)).toEqual([ids.eve]);
+    const saved = await t.run((ctx) => ctx.db.query("dailyPicks").collect());
+    expect(saved[0].picks).toHaveLength(1); // not paid for, then hidden
+  });
+
+  test("they can only see their own profile, whatever they call", async () => {
+    const { t, ids, brian } = await setup();
+    // The same list as the signed-out test, so new functions are covered too
+    const allowed = [
+      "users:getCurrent",
+      "users:getCurrentRaw",
+      "users:createProfileWithEmbedding", // returns their existing profile's ID
+    ];
+    await t.mutation(internal.safety.suspendUser, {
+      userId: ids.brian,
+      ...because,
+    });
+    for (const { name, kind } of await findPublicFunctions()) {
+      const call = (brian[kind] as any)(name, publicFunctions[name](ids));
+      if (allowed.includes(name)) await call;
+      else await expect(call, name).rejects.toThrow("account is suspended");
+    }
+    expect(openai.generateEmbedding).not.toHaveBeenCalled();
+    expect(openai.generateChatCompletion).not.toHaveBeenCalled();
+    const users = await t.run((ctx) => ctx.db.query("users").collect());
+    expect(users).toHaveLength(3); // no second profile
+  });
+
+  test("they're told the reason, but never the note", async () => {
+    const { t, ids, brian } = await setup();
+    const own = () =>
+      Promise.all([
+        brian.query(api.users.getCurrent, {}),
+        brian.query(api.users.getCurrentRaw, {}),
+      ]);
+    for (const profile of await own()) expect(profile?.suspension).toBeNull();
+    await t.mutation(internal.safety.suspendUser, {
+      userId: ids.brian,
+      ...because,
+    });
+    for (const profile of await own()) {
+      expect(profile?.suspension).toEqual({ reason: "scam" });
+      expect(JSON.stringify(profile)).not.toContain("Amina");
+    }
+  });
+
+  test("closes the open reports about them, and nobody else's", async () => {
+    const { t, ids, amina, brian, eve } = await setup();
+    const scam = { reason: "scam" as const, alsoBlock: false };
+    await amina.mutation(api.safety.reportUser, { userId: ids.brian, ...scam });
+    await eve.mutation(api.safety.reportUser, { userId: ids.brian, ...scam });
+    await brian.mutation(api.safety.reportUser, { userId: ids.eve, ...scam });
+
+    const result = await t.mutation(internal.safety.suspendUser, {
+      userId: ids.brian,
+      ...because,
+    });
+    expect(result).toEqual({ name: "brian", reportsClosed: 2 });
+    const open = await t.query(internal.safety.listOpenReports, {});
+    expect(open.map((report) => report.reported.name)).toEqual(["eve"]);
+
+    // A report that was already being written still arrives
+    await eve.mutation(api.safety.reportUser, { userId: ids.brian, ...scam });
+    const later = await t.query(internal.safety.listOpenReports, {});
+    expect(
+      later.map(({ reported }) => [reported.name, reported.isSuspended]),
+    ).toEqual([
+      ["eve", false],
+      ["brian", true],
+    ]);
+  });
+
+  test("the list shows who is suspended now", async () => {
+    const { t, ids } = await setup();
+    const list = async () =>
+      (await t.query(internal.safety.listSuspended, {})).map((person) => [
+        person.name,
+        person.reason,
+      ]);
+    expect(await list()).toEqual([]);
+    await t.mutation(internal.safety.suspendUser, {
+      userId: ids.brian,
+      ...because,
+    });
+    await t.mutation(internal.safety.suspendUser, {
+      userId: ids.brian,
+      reason: "underage",
+      note: "Better reason",
+    });
+    expect(await list()).toEqual([["brian", "underage"]]);
+    await t.mutation(internal.safety.unsuspendUser, { userId: ids.brian });
+    expect(await list()).toEqual([]);
   });
 });
 

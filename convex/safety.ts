@@ -8,10 +8,10 @@ import {
   query,
 } from "./_generated/server";
 import { requireUser } from "./lib/auth";
-import { getBlock, getHiddenUserIds } from "./lib/blocks";
 import { resolvePhotoUrls } from "./lib/photos";
 import { getAllMatchesForUser, getOtherUserId } from "./lib/utils";
 import { validReportDetails } from "./lib/validation";
+import { getBlock, getHiddenUserIds } from "./lib/visibility";
 import { reportReason } from "./schema";
 
 const CHAT_MESSAGES_IN_REPORT = 50;
@@ -142,9 +142,8 @@ export const reportUser = mutation({
 
 // ============================================
 // REVIEWING REPORTS
-// Internal, so only someone with access to the Convex project can run these:
-//   npx convex run safety:listOpenReports
-//   npx convex run safety:closeReport '{"reportId": "...", "note": "..."}'
+// Internal, so only someone with access to the Convex project can run these.
+// The README shows how.
 // ============================================
 
 // Open reports: possible under-18s first, then oldest first
@@ -164,6 +163,7 @@ export const listOpenReports = internalQuery({
     return await Promise.all(
       reports.map(async (report) => {
         const reporter = await ctx.db.get(report.reporterId);
+        const reported = await ctx.db.get(report.reportedId);
         const aboutSamePerson = await ctx.db
           .query("reports")
           .withIndex("by_reported", (q) => q.eq("reportedId", report.reportedId))
@@ -180,6 +180,7 @@ export const listOpenReports = internalQuery({
             photos: await resolvePhotoUrls(ctx, report.profile.photos),
             // How many different people have ever reported them
             reportedBy: new Set(aboutSamePerson.map((r) => r.reporterId)).size,
+            isSuspended: !!reported?.suspension,
           },
           reporter: {
             userId: report.reporterId,
@@ -221,10 +222,85 @@ export const closeReport = internalMutation({
   handler: async (ctx, args): Promise<void> => {
     const report = await ctx.db.get(args.reportId);
     if (!report) throw new ConvexError("There's no report with that ID");
-    await ctx.db.patch(args.reportId, {
-      status: "closed",
-      reviewNote: args.note,
-      reviewedAt: Date.now(),
+    await markReportClosed(ctx, args.reportId, args.note);
+  },
+});
+
+async function markReportClosed(
+  ctx: MutationCtx,
+  reportId: Id<"reports">,
+  note: string,
+): Promise<void> {
+  await ctx.db.patch(reportId, {
+    status: "closed",
+    reviewNote: note,
+    reviewedAt: Date.now(),
+  });
+}
+
+// ============================================
+// SUSPENDING ACCOUNTS
+// Internal, like the report commands above.
+// ============================================
+
+// Suspend someone: they can't use the app, and nobody else can see them. They
+// are told the reason, but not the note. This also closes the open reports about
+// them, with the same note. Run it again to change the reason or note.
+export const suspendUser = internalMutation({
+  args: { userId: v.id("users"), reason: reportReason, note: v.string() },
+  handler: async (
+    ctx,
+    args,
+  ): Promise<{ name: string; reportsClosed: number }> => {
+    const user = await ctx.db.get(args.userId);
+    if (!user) throw new ConvexError("There's no account with that ID");
+
+    await ctx.db.patch(user._id, {
+      suspension: {
+        reason: args.reason,
+        note: args.note,
+        suspendedAt: user.suspension?.suspendedAt ?? Date.now(),
+      },
     });
+
+    const reports = await ctx.db
+      .query("reports")
+      .withIndex("by_reported", (q) => q.eq("reportedId", user._id))
+      .collect();
+    const open = reports.filter((report) => report.status === "open");
+    for (const report of open) {
+      await markReportClosed(ctx, report._id, args.note);
+    }
+    return { name: user.name, reportsClosed: open.length };
+  },
+});
+
+// Lift a suspension. Their profile, matches and chats come back as they were.
+export const unsuspendUser = internalMutation({
+  args: { userId: v.id("users") },
+  handler: async (ctx, args): Promise<{ name: string }> => {
+    const user = await ctx.db.get(args.userId);
+    if (!user) throw new ConvexError("There's no account with that ID");
+    await ctx.db.patch(user._id, { suspension: undefined });
+    return { name: user.name };
+  },
+});
+
+// Suspended accounts, newest first
+export const listSuspended = internalQuery({
+  args: {},
+  handler: async (ctx) => {
+    const users = await ctx.db
+      .query("users")
+      .withIndex("by_suspendedAt", (q) => q.gt("suspension.suspendedAt", 0))
+      .order("desc")
+      .collect();
+    return users.map((user) => ({
+      userId: user._id,
+      name: user.name,
+      reason: user.suspension?.reason,
+      note: user.suspension?.note,
+      suspendedAt: new Date(user.suspension?.suspendedAt ?? 0).toISOString(),
+    }));
   },
 });

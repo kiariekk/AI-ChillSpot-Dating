@@ -3,7 +3,8 @@ import { ConvexError } from "convex/values";
 import { internal } from "../_generated/api";
 import { Doc, Id } from "../_generated/dataModel";
 import { ActionCtx, MutationCtx, QueryCtx } from "../_generated/server";
-import { isBlockedBetween } from "./blocks";
+import { getOtherUserId } from "./utils";
+import { getVisibleUser } from "./visibility";
 
 /**
  * Who is calling always comes from the verified sign-in token, never from an
@@ -19,7 +20,25 @@ export async function requireIdentity(ctx: {
   return identity;
 }
 
-/** The caller's profile, or null before onboarding. Throws when signed out. */
+function refuseSuspended(user: Doc<"users"> | null): void {
+  if (user?.suspension) throw new ConvexError("Your account is suspended");
+}
+
+/**
+ * Checks only that the caller is signed in and not suspended. For things people
+ * do during onboarding, before they have a profile.
+ */
+export async function requireSignedIn(
+  ctx: QueryCtx | MutationCtx,
+): Promise<void> {
+  refuseSuspended(await getCurrentUser(ctx));
+}
+
+/**
+ * The caller's profile, or null before onboarding. Throws when signed out.
+ * This allows suspended accounts, so only use it to show someone their own
+ * profile. Everything else needs requireUser.
+ */
 export async function getCurrentUser(
   ctx: QueryCtx | MutationCtx,
 ): Promise<Doc<"users"> | null> {
@@ -30,12 +49,13 @@ export async function getCurrentUser(
     .first();
 }
 
-/** The caller's profile. Throws when signed out or before onboarding. */
+/** The caller's profile. Throws when signed out, suspended or before onboarding. */
 export async function requireUser(
   ctx: QueryCtx | MutationCtx,
 ): Promise<Doc<"users">> {
   const user = await getCurrentUser(ctx);
   if (!user) throw new ConvexError("Please finish setting up your profile");
+  refuseSuspended(user);
   return user;
 }
 
@@ -49,12 +69,13 @@ export async function requireUserInAction(
     { clerkId: identity.subject },
   );
   if (!user) throw new ConvexError("Please finish setting up your profile");
+  refuseSuspended(user);
   return user;
 }
 
 /**
- * The match, or null if it doesn't exist, the user isn't part of it, or one of
- * the two has blocked the other.
+ * The match, or null if it doesn't exist, the user isn't part of it, or they
+ * can't see the other person any more (blocked or suspended).
  */
 export async function getMatchForUser(
   ctx: QueryCtx | MutationCtx,
@@ -65,7 +86,6 @@ export async function getMatchForUser(
   if (!match || (match.user1Id !== userId && match.user2Id !== userId)) {
     return null;
   }
-  return (await isBlockedBetween(ctx, match.user1Id, match.user2Id))
-    ? null
-    : match;
+  const otherUserId = getOtherUserId(match, userId);
+  return (await getVisibleUser(ctx, userId, otherUserId)) ? match : null;
 }

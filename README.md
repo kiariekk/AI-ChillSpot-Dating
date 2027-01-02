@@ -340,6 +340,11 @@ EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY=pk_test_xxxxx
 # Run `npx convex dev` to get this URL
 EXPO_PUBLIC_CONVEX_URL=https://your-deployment.convex.cloud
 
+# Support email (Optional)
+# Suspended people see it and can write to it. Without it, the app leaves out the
+# contact button. Everyone who downloads the app can read it.
+EXPO_PUBLIC_SUPPORT_EMAIL=help@example.com
+
 # ===================================
 # SERVER-SIDE (Convex Dashboard)
 # These are set in Convex Dashboard, NOT here!
@@ -386,8 +391,30 @@ npx convex run safety:listOpenReports
 After you've dealt with one, close it with a note:
 
 ```bash
-npx convex run safety:closeReport '{"reportId": "...", "note": "What you decided"}'
+npx convex run safety:closeReport "{ reportId: '...', note: 'What you decided' }"
 ```
+
+Keep the double quotes outside and the single quotes inside, and leave apostrophes out of the note. Written that way, the commands work in PowerShell as well as on Mac and Linux.
+
+### Suspending an Account
+
+A suspended person only sees a screen saying their account is suspended, and nobody else can see them. Use the `userId` under `reported` in the report, not the one under `reporter`:
+
+```bash
+npx convex run safety:suspendUser "{ userId: '...', reason: 'scam', note: 'What you decided' }"
+```
+
+- `reason` is one of `fake`, `scam`, `threatening`, `sexual`, `underage`, `in_person` or `other`. The person sees a general sentence about it, which never says that someone reported them. They never see the note.
+- This also closes the open reports about them, with the same note.
+
+List the suspended accounts, or lift a suspension. Lifting it brings back their profile, matches and chats:
+
+```bash
+npx convex run safety:listSuspended
+npx convex run safety:unsuspendUser "{ userId: '...' }"
+```
+
+These commands use your development database. Add `--prod` to use the live one.
 
 ---
 
@@ -426,7 +453,7 @@ components/
 ├── profile/                # Profile & swipe components
 ├── matches/                # Match cards & modals
 ├── onboarding/             # Onboarding headers
-├── safety/                 # Report or block menu
+├── safety/                 # Report or block menu, suspended screen
 └── ui/                     # Generic UI components
 
 convex/
@@ -435,10 +462,10 @@ convex/
 ├── matches.ts              # Match logic + AI explanations
 ├── swipes.ts               # Swipe actions
 ├── messages.ts             # Chat messages
-├── safety.ts               # Blocking, reporting, reviewing reports
+├── safety.ts               # Blocking, reporting, suspending accounts
 ├── seed.ts                 # Demo data seeding
 └── lib/
-    ├── blocks.ts           # Who is hidden from whom
+    ├── visibility.ts       # Who is hidden from whom
     ├── openai.ts           # OpenAI integration
     ├── compatibility.ts    # Matching logic
     ├── distance.ts         # Location calculations

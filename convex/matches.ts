@@ -12,11 +12,14 @@ import {
   requireUser,
   requireUserInAction,
 } from "./lib/auth";
-import { getHiddenUserIds, getVisibleMatches } from "./lib/blocks";
 import { areUsersCompatible } from "./lib/compatibility";
 import { generateChatCompletion } from "./lib/openai";
 import { PublicProfile, toPublicProfile } from "./lib/profiles";
-import { getOtherUserId } from "./lib/utils";
+import {
+  getHiddenUserIds,
+  getVisibleMatches,
+  isActive,
+} from "./lib/visibility";
 
 // Types for vector search results
 interface VectorSearchResult {
@@ -33,14 +36,10 @@ export const getMatches = query({
 
     // Get the other user's profile for each match (with resolved photos)
     const matchesWithProfiles = await Promise.all(
-      allMatches.map(async (match) => {
-        const otherUserId = getOtherUserId(match, user._id);
-        const otherUser = await ctx.db.get(otherUserId);
-        return {
-          ...match,
-          otherUser: otherUser && (await toPublicProfile(ctx, otherUser)),
-        };
-      }),
+      allMatches.map(async ({ match, otherUser }) => ({
+        ...match,
+        otherUser: await toPublicProfile(ctx, otherUser),
+      })),
     );
 
     return matchesWithProfiles.sort((a, b) => b.matchedAt - a.matchedAt);
@@ -54,9 +53,8 @@ export const checkMatch = query({
     const user = await requireUser(ctx);
     const allMatches = await getVisibleMatches(ctx, user._id);
     return (
-      allMatches.find(
-        (match) => getOtherUserId(match, user._id) === args.otherUserId,
-      ) ?? null
+      allMatches.find(({ otherUser }) => otherUser._id === args.otherUserId)
+        ?.match ?? null
     );
   },
 });
@@ -98,8 +96,8 @@ export const getMatchForUserInternal = internalQuery({
 });
 
 // Get one of the signed-in user's matches with both profiles (with resolved
-// photos). Returns null if the match isn't theirs, or either person has blocked
-// the other.
+// photos). Returns null if the match isn't theirs, or they can't see the other
+// person.
 export const getMatchWithUsers = query({
   args: { matchId: v.id("matches") },
   handler: async (ctx, args) => {
@@ -215,7 +213,7 @@ export const getDailyPicks = query({
       if (hiddenIds.has(pick.pickedUserId)) continue;
 
       const user = await ctx.db.get(pick.pickedUserId);
-      if (user) {
+      if (isActive(user)) {
         picksWithUsers.push({
           ...pick,
           user: await toPublicProfile(ctx, user),
@@ -358,7 +356,7 @@ export const generateDailyPicks = action({
         id: result._id,
       });
 
-      if (!candidate) continue;
+      if (!isActive(candidate)) continue;
 
       // Check compatibility (gender, age, distance preferences)
       if (!areUsersCompatible(user, candidate)) continue;
