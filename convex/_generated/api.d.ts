@@ -10,6 +10,7 @@
 
 import type * as files from "../files.js";
 import type * as lib_auth from "../lib/auth.js";
+import type * as lib_blocks from "../lib/blocks.js";
 import type * as lib_compatibility from "../lib/compatibility.js";
 import type * as lib_distance from "../lib/distance.js";
 import type * as lib_openai from "../lib/openai.js";
@@ -19,6 +20,7 @@ import type * as lib_utils from "../lib/utils.js";
 import type * as lib_validation from "../lib/validation.js";
 import type * as matches from "../matches.js";
 import type * as messages from "../messages.js";
+import type * as safety from "../safety.js";
 import type * as sampleData_demoConversations from "../sampleData/demoConversations.js";
 import type * as sampleData_demoProfiles from "../sampleData/demoProfiles.js";
 import type * as seed from "../seed.js";
@@ -34,6 +36,7 @@ import type {
 declare const fullApi: ApiFromModules<{
   files: typeof files;
   "lib/auth": typeof lib_auth;
+  "lib/blocks": typeof lib_blocks;
   "lib/compatibility": typeof lib_compatibility;
   "lib/distance": typeof lib_distance;
   "lib/openai": typeof lib_openai;
@@ -43,6 +46,7 @@ declare const fullApi: ApiFromModules<{
   "lib/validation": typeof lib_validation;
   matches: typeof matches;
   messages: typeof messages;
+  safety: typeof safety;
   "sampleData/demoConversations": typeof sampleData_demoConversations;
   "sampleData/demoProfiles": typeof sampleData_demoProfiles;
   seed: typeof seed;

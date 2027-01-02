@@ -154,6 +154,7 @@ Think of ChillSpot as a **Tinder-style dating app with an AI matchmaker built in
 | **Smart Filtering** | Filter by age, gender, and distance preferences |
 | **Location-based** | Find people near you (with permission) |
 | **Rich Profiles** | Photos, bio, interests, and more |
+| **Block and Report** | From any profile or chat; the other person isn't told |
 
 ### Technical Features (What You'll Learn)
 
@@ -356,7 +357,7 @@ EXPO_PUBLIC_CONVEX_URL=https://your-deployment.convex.cloud
 
 ## Database Schema
 
-The app uses 5 tables in Convex. See [`convex/schema.ts`](convex/schema.ts) for the full schema.
+The app uses 7 tables in Convex. See [`convex/schema.ts`](convex/schema.ts) for the full schema.
 
 | Table | Purpose | Key Fields |
 |-------|---------|------------|
@@ -365,12 +366,28 @@ The app uses 5 tables in Convex. See [`convex/schema.ts`](convex/schema.ts) for 
 | **swipes** | Like/reject actions | `swiperId`, `swipedId`, `action`, `createdAt` |
 | **messages** | Chat messages | `matchId`, `senderId`, `content`, `read` |
 | **dailyPicks** | AI-curated picks | `userId`, `picks[]` (with scores & explanations), `expiresAt` |
+| **blocks** | Who blocked whom (hides both people) | `blockerId`, `blockedId` |
+| **reports** | Reports to review | `reporterId`, `reportedId`, `reason`, `details`, `profile`, `status` |
 
 ### Key Indexes
 
 - **Vector Index:** `users.by_embedding` - 1536 dimensions for similarity search
 - **Swipe Lookups:** `swipes.by_swiper_and_swiped` - Fast duplicate checking
 - **Match Queries:** Bidirectional indexes on `user1Id` and `user2Id`
+
+### Reviewing Reports
+
+Only someone with access to your Convex project can read reports. List the open ones, with the reported profile and the latest messages between the two people:
+
+```bash
+npx convex run safety:listOpenReports
+```
+
+After you've dealt with one, close it with a note:
+
+```bash
+npx convex run safety:closeReport '{"reportId": "...", "note": "What you decided"}'
+```
 
 ---
 
@@ -399,7 +416,9 @@ app/
 │   │   ├── location.tsx
 │   │   └── complete.tsx
 │   ├── chat/[id].tsx       # Individual chat screen
-│   └── profile/[id].tsx    # Profile view modal
+│   ├── profile/[id].tsx    # Profile view modal
+│   ├── report/[id].tsx     # Report someone
+│   └── blocked.tsx         # People you blocked
 
 components/
 ├── glass/                  # Liquid Glass UI components
@@ -407,6 +426,7 @@ components/
 ├── profile/                # Profile & swipe components
 ├── matches/                # Match cards & modals
 ├── onboarding/             # Onboarding headers
+├── safety/                 # Report or block menu
 └── ui/                     # Generic UI components
 
 convex/
@@ -415,8 +435,10 @@ convex/
 ├── matches.ts              # Match logic + AI explanations
 ├── swipes.ts               # Swipe actions
 ├── messages.ts             # Chat messages
+├── safety.ts               # Blocking, reporting, reviewing reports
 ├── seed.ts                 # Demo data seeding
 └── lib/
+    ├── blocks.ts           # Who is hidden from whom
     ├── openai.ts           # OpenAI integration
     ├── compatibility.ts    # Matching logic
     ├── distance.ts         # Location calculations

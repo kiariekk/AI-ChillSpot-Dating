@@ -12,6 +12,7 @@ const MAX_INTERESTS = 20;
 const MAX_INTEREST_LENGTH = 50;
 const MAX_PHOTOS = 6;
 const MAX_MESSAGE_LENGTH = 1000;
+const MAX_REPORT_LENGTH = 1000;
 
 type ProfileFields = Partial<
   Pick<
@@ -93,4 +94,15 @@ export function validMessage(content: string): string {
   check(content.trim().length > 0, "Please type a message");
   check(content.length <= MAX_MESSAGE_LENGTH, "That message is too long");
   return content;
+}
+
+/** Returns the details to save with a report, if any were given. */
+export function validReportDetails(
+  reason: Doc<"reports">["reason"],
+  details: string = "",
+): string | undefined {
+  const text = details.trim();
+  check(reason !== "other" || text.length > 0, "Please tell us what happened");
+  check(text.length <= MAX_REPORT_LENGTH, "Please shorten what you wrote");
+  return text || undefined;
 }

@@ -3,6 +3,7 @@ import { ConvexError } from "convex/values";
 import { internal } from "../_generated/api";
 import { Doc, Id } from "../_generated/dataModel";
 import { ActionCtx, MutationCtx, QueryCtx } from "../_generated/server";
+import { isBlockedBetween } from "./blocks";
 
 /**
  * Who is calling always comes from the verified sign-in token, never from an
@@ -51,13 +52,20 @@ export async function requireUserInAction(
   return user;
 }
 
-/** The match, or null if it doesn't exist or the user isn't part of it. */
+/**
+ * The match, or null if it doesn't exist, the user isn't part of it, or one of
+ * the two has blocked the other.
+ */
 export async function getMatchForUser(
   ctx: QueryCtx | MutationCtx,
   matchId: Id<"matches">,
   userId: Id<"users">,
 ): Promise<Doc<"matches"> | null> {
   const match = await ctx.db.get(matchId);
-  if (!match) return null;
-  return match.user1Id === userId || match.user2Id === userId ? match : null;
+  if (!match || (match.user1Id !== userId && match.user2Id !== userId)) {
+    return null;
+  }
+  return (await isBlockedBetween(ctx, match.user1Id, match.user2Id))
+    ? null
+    : match;
 }

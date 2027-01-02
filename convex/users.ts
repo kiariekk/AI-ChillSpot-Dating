@@ -10,6 +10,7 @@ import {
     query
 } from "./_generated/server";
 import { getCurrentUser, requireIdentity, requireUser } from "./lib/auth";
+import { isBlockedBetween } from "./lib/blocks";
 import { approximateLocation } from "./lib/distance";
 import { generateEmbedding } from "./lib/openai";
 import { withResolvedPhotos } from "./lib/photos";
@@ -37,13 +38,17 @@ export const getCurrentRaw = query({
   },
 });
 
-// Get another user's public profile (with resolved photo URLs)
+// Get another user's public profile (with resolved photo URLs).
+// Returns null if it doesn't exist or either person has blocked the other.
 export const get = query({
   args: { id: v.id("users") },
   handler: async (ctx, args) => {
-    await requireUser(ctx);
+    const currentUser = await requireUser(ctx);
     const user = await ctx.db.get(args.id);
-    return user ? await toPublicProfile(ctx, user) : null;
+    if (!user || (await isBlockedBetween(ctx, currentUser._id, user._id))) {
+      return null;
+    }
+    return await toPublicProfile(ctx, user);
   },
 });
 

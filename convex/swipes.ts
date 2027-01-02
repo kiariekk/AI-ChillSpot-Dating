@@ -9,6 +9,7 @@ import {
   query,
 } from "./_generated/server";
 import { requireUser } from "./lib/auth";
+import { getHiddenUserIds, isBlockedBetween } from "./lib/blocks";
 import { areUsersCompatible } from "./lib/compatibility";
 import { getDistanceBetweenUsers } from "./lib/distance";
 import { PublicProfile, toPublicProfile } from "./lib/profiles";
@@ -23,6 +24,10 @@ async function createSwipeAndCheckMatch(
     action: "like" | "reject";
   },
 ): Promise<{ matched: boolean; matchId: Id<"matches"> | null }> {
+  if (await isBlockedBetween(ctx, args.swiperId, args.swipedId)) {
+    throw new ConvexError("That profile isn't available");
+  }
+
   // Create the swipe
   await ctx.db.insert("swipes", {
     swiperId: args.swiperId,
@@ -119,10 +124,13 @@ export const getLikesReceived = query({
       .filter((q) => q.eq(q.field("action"), "like"))
       .collect();
 
-    // Filter out users we've already swiped on
+    // Filter out blocked users and users we've already swiped on
+    const hiddenIds = await getHiddenUserIds(ctx, currentUser._id);
     const pendingLikes: PublicProfile[] = [];
 
     for (const like of likesReceived) {
+      if (hiddenIds.has(like.swiperId)) continue;
+
       const ourSwipe = await ctx.db
         .query("swipes")
         .withIndex("by_swiper_and_swiped", (q) =>
@@ -158,6 +166,7 @@ export const getSwipeFeed = query({
       .collect();
 
     const swipedIds = new Set(ourSwipes.map((s) => s.swipedId));
+    const hiddenIds = await getHiddenUserIds(ctx, currentUser._id);
 
     // Stream through users and collect candidates until we have enough
     // This avoids loading all users into memory at once
@@ -169,6 +178,9 @@ export const getSwipeFeed = query({
 
       // Skip already swiped
       if (swipedIds.has(user._id)) continue;
+
+      // Skip anyone on either side of a block
+      if (hiddenIds.has(user._id)) continue;
 
       // Check compatibility (gender, age, distance preferences)
       if (!areUsersCompatible(currentUser, user)) continue;

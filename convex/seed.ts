@@ -174,6 +174,19 @@ export const deleteDemoUsers = internalMutation({
         await ctx.db.delete(match._id);
       }
 
+      // Delete blocks and reports that involve this user
+      const isInvolved = (ids: Id<"users">[]) => ids.includes(user._id);
+      for (const block of await ctx.db.query("blocks").collect()) {
+        if (isInvolved([block.blockerId, block.blockedId])) {
+          await ctx.db.delete(block._id);
+        }
+      }
+      for (const report of await ctx.db.query("reports").collect()) {
+        if (isInvolved([report.reporterId, report.reportedId])) {
+          await ctx.db.delete(report._id);
+        }
+      }
+
       // Delete the user
       await ctx.db.delete(user._id);
       deletedCount++;

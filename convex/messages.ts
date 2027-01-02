@@ -1,12 +1,13 @@
 import { ConvexError, v } from "convex/values";
 import { mutation, query } from "./_generated/server";
 import { getMatchForUser, requireUser } from "./lib/auth";
+import { getVisibleMatches } from "./lib/blocks";
 import { toPublicProfile } from "./lib/profiles";
-import { getAllMatchesForUser, getOtherUserId } from "./lib/utils";
+import { getOtherUserId } from "./lib/utils";
 import { validMessage } from "./lib/validation";
 
 // Get messages for one of the signed-in user's matches.
-// Returns null if the match isn't theirs.
+// Returns null if the match isn't theirs, or either person has blocked the other.
 export const getMessages = query({
   args: { matchId: v.id("matches") },
   handler: async (ctx, args) => {
@@ -73,7 +74,7 @@ export const getUnreadCount = query({
   args: {},
   handler: async (ctx) => {
     const user = await requireUser(ctx);
-    const allMatches = await getAllMatchesForUser(ctx, user._id);
+    const allMatches = await getVisibleMatches(ctx, user._id);
 
     let unreadCount = 0;
 
@@ -101,7 +102,7 @@ export const getMatchesWithLastMessage = query({
   args: {},
   handler: async (ctx) => {
     const user = await requireUser(ctx);
-    const allMatches = await getAllMatchesForUser(ctx, user._id);
+    const allMatches = await getVisibleMatches(ctx, user._id);
 
     const matchesWithDetails = await Promise.all(
       allMatches.map(async (match) => {

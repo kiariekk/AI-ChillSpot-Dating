@@ -283,6 +283,27 @@ export default function ProfileScreen() {
           )}
         </View>
 
+        {/* Blocked people */}
+        <TouchableOpacity
+          style={[styles.blockedButton, { borderColor: colors.outline }]}
+          onPress={() => {
+            hapticButtonPress();
+            router.push("/(app)/blocked");
+          }}
+          activeOpacity={0.8}
+          accessibilityRole="button"
+        >
+          <Ionicons name="ban-outline" size={20} color={colors.onBackground} />
+          <Text style={[styles.blockedText, { color: colors.onBackground }]}>
+            Blocked people
+          </Text>
+          <Ionicons
+            name="chevron-forward"
+            size={20}
+            color={colors.onSurfaceVariant}
+          />
+        </TouchableOpacity>
+
         {/* Sign Out Button */}
         <TouchableOpacity
           style={styles.signOutButton}
@@ -589,13 +610,29 @@ const styles = StyleSheet.create({
   bottomPadding: {
     height: 40,
   },
+  blockedButton: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    marginHorizontal: 20,
+    marginTop: 32,
+    paddingVertical: 16,
+    paddingHorizontal: 18,
+    borderRadius: 16,
+    borderWidth: 1,
+  },
+  blockedText: {
+    flex: 1,
+    fontSize: 16,
+    fontWeight: "600",
+  },
   signOutButton: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
     gap: 8,
     marginHorizontal: 20,
-    marginTop: 32,
+    marginTop: 12,
     paddingVertical: 16,
     borderRadius: 16,
     borderWidth: 1.5,

@@ -121,6 +121,14 @@ const publicFunctions: Record<string, (ids: Ids) => Record<string, unknown>> = {
   "messages:getUnreadCount": () => ({}),
   "messages:markAsRead": (ids) => ({ matchId: ids.match }),
   "messages:sendMessage": (ids) => ({ matchId: ids.match, content: "hi" }),
+  "safety:blockUser": (ids) => ({ userId: ids.brian }),
+  "safety:listBlocked": () => ({}),
+  "safety:reportUser": (ids) => ({
+    userId: ids.brian,
+    reason: "scam",
+    alsoBlock: true,
+  }),
+  "safety:unblockUser": (ids) => ({ userId: ids.brian }),
   "swipes:createSwipe": (ids) => ({ swipedId: ids.brian, action: "like" }),
   "swipes:getLikesReceived": () => ({}),
   "swipes:getSwipeFeed": () => ({}),
@@ -429,6 +437,268 @@ describe("daily picks", () => {
         action: "like",
       }),
     ).rejects.toThrow("isn't available any more");
+  });
+});
+
+/** Brian also likes Amina, and each has the other in today's picks. */
+async function setupBlocking() {
+  const base = await setup();
+  const { t, ids } = base;
+  await t.run(async (ctx) => {
+    await ctx.db.insert("swipes", {
+      swiperId: ids.brian,
+      swipedId: ids.amina,
+      action: "like",
+      createdAt: 4,
+    });
+    for (const [userId, pickedUserId] of [
+      [ids.amina, ids.brian],
+      [ids.brian, ids.amina],
+    ]) {
+      await ctx.db.insert("dailyPicks", {
+        userId,
+        picks: [
+          {
+            pickedUserId,
+            score: 0.9,
+            aiExplanation: "",
+            sharedInterests: [],
+            status: "pending",
+          },
+        ],
+        generatedAt: 0,
+        expiresAt: Date.now() + 60_000,
+      });
+    }
+  });
+
+  /** Every place in the app where one person can see another. */
+  const placesWhereSeen = async (
+    viewer: typeof base.amina,
+    otherUserId: Id<"users">,
+  ) => {
+    const matchId = ids.match;
+    const has = (people: ({ _id: Id<"users"> } | null)[]) =>
+      people.some((person) => person?._id === otherUserId);
+    const picks = await viewer.query(api.matches.getDailyPicks, {});
+    const seen = {
+      profile: !!(await viewer.query(api.users.get, { id: otherUserId })),
+      discover: has(await viewer.query(api.swipes.getSwipeFeed, {})),
+      likes: has(await viewer.query(api.swipes.getLikesReceived, {})),
+      picks: has((picks?.picks ?? []).map((pick) => pick.user)),
+      matches: has(
+        (await viewer.query(api.matches.getMatches, {})).map(
+          (match) => match.otherUser,
+        ),
+      ),
+      chats: has(
+        (await viewer.query(api.messages.getMatchesWithLastMessage, {})).map(
+          (match) => match.otherUser,
+        ),
+      ),
+      match: !!(await viewer.query(api.matches.checkMatch, { otherUserId })),
+      chat: !!(await viewer.query(api.matches.getMatchWithUsers, { matchId })),
+      messages: !!(await viewer.query(api.messages.getMessages, { matchId })),
+      unread: (await viewer.query(api.messages.getUnreadCount, {})) > 0,
+    };
+    return Object.entries(seen)
+      .filter(([, isSeen]) => isSeen)
+      .map(([place]) => place);
+  };
+  return { ...base, placesWhereSeen };
+}
+
+describe("blocking", () => {
+  test("hides both people from each other everywhere", async () => {
+    const { ids, amina, brian, placesWhereSeen } = await setupBlocking();
+    const everywhere = [
+      "profile",
+      "discover",
+      "likes",
+      "picks",
+      "matches",
+      "chats",
+      "match",
+      "chat",
+      "messages",
+      "unread",
+    ];
+    expect(await placesWhereSeen(amina, ids.brian)).toEqual(everywhere);
+    // Brian has already liked Amina, she hasn't liked him, and he has read it all
+    const notForBrian = ["discover", "likes", "unread"];
+    const forBrian = everywhere.filter((p) => !notForBrian.includes(p));
+    expect(await placesWhereSeen(brian, ids.amina)).toEqual(forBrian);
+
+    await amina.mutation(api.safety.blockUser, { userId: ids.brian });
+    expect(await placesWhereSeen(amina, ids.brian)).toEqual([]);
+    expect(await placesWhereSeen(brian, ids.amina)).toEqual([]);
+
+    // Other people aren't affected
+    expect(await placesWhereSeen(amina, ids.eve)).toContain("discover");
+  });
+
+  test("stops messages, likes, picks and paid AI, both ways", async () => {
+    const { t, ids, amina, brian, placesWhereSeen } = await setupBlocking();
+    // Start with no likes, so a new one isn't ignored for being a repeat
+    await t.run(async (ctx) => {
+      for (const swipe of await ctx.db.query("swipes").collect()) {
+        await ctx.db.delete(swipe._id);
+      }
+    });
+    expect(await placesWhereSeen(brian, ids.amina)).toContain("discover");
+    await amina.mutation(api.safety.blockUser, { userId: ids.brian });
+
+    const matchId = ids.match;
+    for (const [viewer, otherId] of [
+      [amina, ids.brian],
+      [brian, ids.amina],
+    ] as const) {
+      await expect(
+        viewer.mutation(api.messages.sendMessage, { matchId, content: "hi" }),
+      ).rejects.toThrow("This chat isn't available");
+      await expect(
+        viewer.mutation(api.messages.markAsRead, { matchId }),
+      ).rejects.toThrow("This chat isn't available");
+      await expect(
+        viewer.action(api.matches.generateMatchExplanation, { matchId }),
+      ).rejects.toThrow("This match isn't available");
+      await expect(
+        viewer.action(api.matches.actOnDailyPick, {
+          pickedUserId: otherId,
+          action: "like",
+        }),
+      ).rejects.toThrow("isn't available");
+      await expect(
+        viewer.mutation(api.swipes.createSwipe, {
+          swipedId: otherId,
+          action: "like",
+        }),
+      ).rejects.toThrow("isn't available");
+      expect(await placesWhereSeen(viewer, otherId)).toEqual([]);
+    }
+
+    // New picks leave out the blocked person, whichever side asks
+    await t.run(async (ctx) => {
+      for (const picks of await ctx.db.query("dailyPicks").collect()) {
+        await ctx.db.delete(picks._id);
+      }
+    });
+    await amina.action(api.matches.generateDailyPicks, {});
+    await brian.action(api.matches.generateDailyPicks, {});
+    const picked = await t.run(async (ctx) =>
+      (await ctx.db.query("dailyPicks").collect()).map((picks) =>
+        picks.picks.map((pick) => pick.pickedUserId),
+      ),
+    );
+    expect(picked).toEqual([[ids.eve], [ids.eve]]);
+  });
+
+  test("can only be undone by the person who blocked", async () => {
+    const { ids, amina, brian, placesWhereSeen } = await setupBlocking();
+    await amina.mutation(api.safety.blockUser, { userId: ids.brian });
+    await brian.mutation(api.safety.unblockUser, { userId: ids.amina });
+    expect(await placesWhereSeen(brian, ids.amina)).toEqual([]);
+
+    // When both have blocked, both have to undo it
+    await brian.mutation(api.safety.blockUser, { userId: ids.amina });
+    await amina.mutation(api.safety.unblockUser, { userId: ids.brian });
+    expect(await placesWhereSeen(amina, ids.brian)).toEqual([]);
+
+    await brian.mutation(api.safety.unblockUser, { userId: ids.amina });
+    expect(await placesWhereSeen(amina, ids.brian)).toHaveLength(10);
+    const messages = await amina.query(api.messages.getMessages, {
+      matchId: ids.match,
+    });
+    expect(messages?.map((m) => m.content)).toEqual(["a private message"]);
+  });
+
+  test("your list shows only people you blocked, once each", async () => {
+    const { ids, amina, brian } = await setupBlocking();
+    await amina.mutation(api.safety.blockUser, { userId: ids.brian });
+    await amina.mutation(api.safety.blockUser, { userId: ids.brian });
+
+    const blocked = await amina.query(api.safety.listBlocked, {});
+    expect(blocked.map((person) => person.name)).toEqual(["brian"]);
+    expectNothingPrivate(blocked);
+    // Brian can't find out that he was blocked
+    expect(await brian.query(api.safety.listBlocked, {})).toEqual([]);
+
+    await amina.mutation(api.safety.unblockUser, { userId: ids.brian });
+    expect(await amina.query(api.safety.listBlocked, {})).toEqual([]);
+    await expect(
+      amina.mutation(api.safety.blockUser, { userId: ids.amina }),
+    ).rejects.toThrow("isn't available");
+  });
+});
+
+describe("reporting", () => {
+  test("blocks too, unless the reporter chose not to", async () => {
+    const { ids, amina, placesWhereSeen } = await setupBlocking();
+    const report = { userId: ids.brian, reason: "scam" as const };
+    await amina.mutation(api.safety.reportUser, { ...report, alsoBlock: false });
+    expect(await placesWhereSeen(amina, ids.brian)).toContain("chat");
+    await amina.mutation(api.safety.reportUser, { ...report, alsoBlock: true });
+    expect(await placesWhereSeen(amina, ids.brian)).toEqual([]);
+  });
+
+  test("keeps the profile and chat as evidence, even after a block", async () => {
+    const { t, ids, amina, brian } = await setupBlocking();
+    await brian.mutation(api.safety.blockUser, { userId: ids.amina });
+    await amina.mutation(api.safety.reportUser, {
+      userId: ids.brian,
+      reason: "fake",
+      details: "  Photos are from a magazine  ",
+      alsoBlock: true,
+    });
+    await brian.mutation(api.users.updateProfile, { name: "Innocent" });
+
+    const [report] = await t.query(internal.safety.listOpenReports, {});
+    expect(report).toMatchObject({
+      reason: "fake",
+      details: "Photos are from a magazine",
+      reported: { userId: ids.brian, name: "brian", reportedBy: 1 },
+      reporter: { userId: ids.amina, name: "amina" },
+      chat: [{ from: "reported", content: "a private message" }],
+    });
+  });
+
+  test("needs details for 'something else', and not too many", async () => {
+    const { ids, amina } = await setup();
+    const report = { userId: ids.brian, alsoBlock: true };
+    const send = (reason: "other" | "scam", details?: string) =>
+      amina.mutation(api.safety.reportUser, { ...report, reason, details });
+    await expect(send("other")).rejects.toThrow("tell us what happened");
+    await expect(send("other", "   ")).rejects.toThrow("tell us what happened");
+    await expect(send("scam", "a".repeat(1001))).rejects.toThrow("shorten");
+    await expect(
+      amina.mutation(api.safety.reportUser, {
+        userId: ids.amina,
+        reason: "scam",
+        alsoBlock: false,
+      }),
+    ).rejects.toThrow("isn't available");
+    // A refused report doesn't block anyone
+    expect(await amina.query(api.safety.listBlocked, {})).toEqual([]);
+  });
+
+  test("open reports list possible under-18s first, until closed", async () => {
+    const { t, ids, amina, eve } = await setup();
+    const about = { userId: ids.brian, alsoBlock: false };
+    await amina.mutation(api.safety.reportUser, { ...about, reason: "scam" });
+    await amina.mutation(api.safety.reportUser, { ...about, reason: "fake" });
+    await eve.mutation(api.safety.reportUser, { ...about, reason: "underage" });
+
+    const open = await t.query(internal.safety.listOpenReports, {});
+    expect(open.map((r) => r.reason)).toEqual(["underage", "scam", "fake"]);
+    expect(open[0].reported.reportedBy).toBe(2); // people, not reports
+    expect(open[0].chat).toEqual([]); // Eve never chatted with Brian
+
+    await t.mutation(internal.safety.closeReport, {
+      reportId: open[0].reportId,
+      note: "Checked, account removed",
+    });
+    const left = await t.query(internal.safety.listOpenReports, {});
+    expect(left.map((r) => r.reason)).toEqual(["scam", "fake"]);
   });
 });
 

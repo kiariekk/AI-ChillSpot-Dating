@@ -12,6 +12,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Text } from "@/components/ui/Text";
+import { SafetyMenu } from "@/components/safety";
 import { PhotoIndicators, PhotoTapZones } from "@/components/ui";
 import type { PublicProfile } from "@/convex/lib/profiles";
 import { SCREEN_HEIGHT } from "@/lib/constants";
@@ -87,6 +88,11 @@ export function DailyPickCard({
               colors={["transparent", "rgba(0,0,0,0.8)"]}
               style={styles.photoGradient}
             />
+
+            {/* Report or block */}
+            <View style={styles.safetyMenu}>
+              <SafetyMenu user={user} variant="photo" />
+            </View>
 
             {/* Name overlay on photo */}
             <View style={styles.nameContainer}>
@@ -279,6 +285,11 @@ const styles = StyleSheet.create({
     right: 0,
     bottom: 0,
     height: 120,
+  },
+  safetyMenu: {
+    position: "absolute",
+    top: 24,
+    right: 12,
   },
   nameContainer: {
     position: "absolute",

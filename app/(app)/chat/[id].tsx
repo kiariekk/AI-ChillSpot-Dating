@@ -12,6 +12,7 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { ChatHeader, ChatInput, EmptyChatState, MessageList } from "@/components/chat";
+import { SafetyMenu } from "@/components/safety";
 import { EmptyState, KeyboardAwareView } from "@/components/ui";
 import { api } from "@/convex/_generated/api";
 import { Id } from "@/convex/_generated/dataModel";
@@ -152,6 +153,10 @@ export default function ChatScreen() {
             <ChatHeader name={otherUser?.name || "Chat"} imageUri={imageUri} />
           ),
           headerLeft: () => BackButton,
+          headerRight: () =>
+            otherUser && (
+              <SafetyMenu user={otherUser} onBlocked={() => router.back()} />
+            ),
           headerStyle: { backgroundColor: colors.background },
           headerShadowVisible: false,
         }}

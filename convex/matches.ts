@@ -12,10 +12,11 @@ import {
   requireUser,
   requireUserInAction,
 } from "./lib/auth";
+import { getHiddenUserIds, getVisibleMatches } from "./lib/blocks";
 import { areUsersCompatible } from "./lib/compatibility";
 import { generateChatCompletion } from "./lib/openai";
 import { PublicProfile, toPublicProfile } from "./lib/profiles";
-import { getAllMatchesForUser, getOtherUserId } from "./lib/utils";
+import { getOtherUserId } from "./lib/utils";
 
 // Types for vector search results
 interface VectorSearchResult {
@@ -28,7 +29,7 @@ export const getMatches = query({
   args: {},
   handler: async (ctx) => {
     const user = await requireUser(ctx);
-    const allMatches = await getAllMatchesForUser(ctx, user._id);
+    const allMatches = await getVisibleMatches(ctx, user._id);
 
     // Get the other user's profile for each match (with resolved photos)
     const matchesWithProfiles = await Promise.all(
@@ -51,7 +52,7 @@ export const checkMatch = query({
   args: { otherUserId: v.id("users") },
   handler: async (ctx, args) => {
     const user = await requireUser(ctx);
-    const allMatches = await getAllMatchesForUser(ctx, user._id);
+    const allMatches = await getVisibleMatches(ctx, user._id);
     return (
       allMatches.find(
         (match) => getOtherUserId(match, user._id) === args.otherUserId,
@@ -88,16 +89,17 @@ export const updateMatchExplanation = internalMutation({
   },
 });
 
-// Internal query to get match
-export const getMatchInternal = internalQuery({
-  args: { matchId: v.id("matches") },
+// The same check as getMatchForUser, for actions
+export const getMatchForUserInternal = internalQuery({
+  args: { matchId: v.id("matches"), userId: v.id("users") },
   handler: async (ctx, args) => {
-    return await ctx.db.get(args.matchId);
+    return await getMatchForUser(ctx, args.matchId, args.userId);
   },
 });
 
 // Get one of the signed-in user's matches with both profiles (with resolved
-// photos). Returns null if the match isn't theirs.
+// photos). Returns null if the match isn't theirs, or either person has blocked
+// the other.
 export const getMatchWithUsers = query({
   args: { matchId: v.id("matches") },
   handler: async (ctx, args) => {
@@ -123,13 +125,12 @@ export const generateMatchExplanation = action({
   args: { matchId: v.id("matches") },
   handler: async (ctx, args): Promise<string> => {
     const user = await requireUserInAction(ctx);
-    const match = await ctx.runQuery(internal.matches.getMatchInternal, {
+    const match = await ctx.runQuery(internal.matches.getMatchForUserInternal, {
       matchId: args.matchId,
+      userId: user._id,
     });
 
-    if (!match || (match.user1Id !== user._id && match.user2Id !== user._id)) {
-      throw new ConvexError("This match isn't available");
-    }
+    if (!match) throw new ConvexError("This match isn't available");
 
     // Each explanation costs money, so make it once
     if (match.aiExplanation) return match.aiExplanation;
@@ -207,9 +208,12 @@ export const getDailyPicks = query({
     }
 
     // Get user profiles for each pick (with resolved photos)
+    const hiddenIds = await getHiddenUserIds(ctx, currentUser._id);
     const picksWithUsers: DailyPickWithUser[] = [];
 
     for (const pick of existingPicks.picks) {
+      if (hiddenIds.has(pick.pickedUserId)) continue;
+
       const user = await ctx.db.get(pick.pickedUserId);
       if (user) {
         picksWithUsers.push({
@@ -328,6 +332,12 @@ export const generateDailyPicks = action({
       },
     );
 
+    const hiddenIds = new Set(
+      await ctx.runQuery(internal.safety.getHiddenUserIdsInternal, {
+        userId: user._id,
+      }),
+    );
+
     // Filter and get top 3 picks
     const topPicks: {
       userId: Id<"users">;
@@ -340,6 +350,9 @@ export const generateDailyPicks = action({
 
       // Skip self
       if (result._id === user._id) continue;
+
+      // Skip anyone on either side of a block
+      if (hiddenIds.has(result._id)) continue;
 
       const candidate = await ctx.runQuery(internal.users.getInternal, {
         id: result._id,

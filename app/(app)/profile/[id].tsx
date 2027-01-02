@@ -13,6 +13,9 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
+import { GlassButton } from "@/components/glass";
+import { SafetyMenu } from "@/components/safety";
+import { EmptyState } from "@/components/ui";
 import { Text } from "@/components/ui/Text";
 import { api } from "@/convex/_generated/api";
 import { Id } from "@/convex/_generated/dataModel";
@@ -75,6 +78,25 @@ export default function ProfileViewScreen() {
     }
   };
 
+  // Blocked, or the account no longer exists
+  if (profile === null) {
+    return (
+      <SafeAreaView
+        style={[styles.container, { backgroundColor: colors.background }]}
+      >
+        <EmptyState
+          icon="person-outline"
+          title="This profile isn't available"
+          subtitle="Go back to see other people"
+        >
+          <View style={styles.goBack}>
+            <GlassButton label="Go back" onPress={() => router.back()} />
+          </View>
+        </EmptyState>
+      </SafeAreaView>
+    );
+  }
+
   if (!profile) {
     return (
       <SafeAreaView
@@ -124,6 +146,15 @@ export default function ProfileViewScreen() {
                 <Ionicons name="close" size={24} color="#fff" />
               </GlassView>
             </TouchableOpacity>
+
+            {/* Report or block */}
+            <View style={styles.safetyMenu}>
+              <SafetyMenu
+                user={profile}
+                variant="photo"
+                onBlocked={() => router.back()}
+              />
+            </View>
 
             {/* Photo indicators */}
             {photos.length > 1 && (
@@ -244,6 +275,16 @@ const styles = StyleSheet.create({
     top: 60,
     right: 20,
     zIndex: 10,
+  },
+  safetyMenu: {
+    position: "absolute",
+    top: 58,
+    left: 20,
+    zIndex: 10,
+  },
+  goBack: {
+    alignSelf: "stretch",
+    marginTop: 24,
   },
   closeButtonGlass: {
     width: 40,

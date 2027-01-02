@@ -1,6 +1,17 @@
 import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
 
+// Why someone was reported. The app has a label for each one.
+export const reportReason = v.union(
+  v.literal("fake"),
+  v.literal("scam"),
+  v.literal("threatening"),
+  v.literal("sexual"),
+  v.literal("underage"),
+  v.literal("in_person"),
+  v.literal("other"),
+);
+
 export default defineSchema({
   // Users table with profile data and embedding for AI matching
   users: defineTable({
@@ -86,4 +97,33 @@ export default defineSchema({
     generatedAt: v.number(),
     expiresAt: v.number(),
   }).index("by_user", ["userId"]),
+
+  // One row per block. It hides both people from each other.
+  blocks: defineTable({
+    blockerId: v.id("users"),
+    blockedId: v.id("users"),
+    createdAt: v.number(),
+  })
+    .index("by_blocker_and_blocked", ["blockerId", "blockedId"])
+    .index("by_blocked", ["blockedId"]),
+
+  // Reports about a person, reviewed by the ChillSpot team (see safety.ts)
+  reports: defineTable({
+    reporterId: v.id("users"),
+    reportedId: v.id("users"),
+    reason: reportReason,
+    details: v.optional(v.string()),
+    profile: v.object({
+      name: v.string(),
+      age: v.number(),
+      bio: v.string(),
+      photos: v.array(v.string()),
+    }), // The reported profile as it was at the time
+    status: v.union(v.literal("open"), v.literal("closed")),
+    reviewNote: v.optional(v.string()),
+    reviewedAt: v.optional(v.number()),
+    createdAt: v.number(),
+  })
+    .index("by_status", ["status"])
+    .index("by_reported", ["reportedId"]),
 });

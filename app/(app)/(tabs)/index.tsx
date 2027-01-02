@@ -3,10 +3,14 @@ import { useRouter } from "expo-router";
 import { useState } from "react";
 import { StyleSheet, View } from "react-native";
 import Animated, { FadeIn, FadeOut } from "react-native-reanimated";
-import { SafeAreaView } from "react-native-safe-area-context";
+import {
+  SafeAreaView,
+  useSafeAreaInsets,
+} from "react-native-safe-area-context";
 
 import { MatchModal } from "@/components/matches";
 import { FloatingActions, ProfileView } from "@/components/profile";
+import { SafetyMenu } from "@/components/safety";
 import { EmptyState, LoadingScreen } from "@/components/ui";
 
 import { api } from "@/convex/_generated/api";
@@ -19,6 +23,7 @@ export default function DiscoverScreen() {
   const { colors } = useAppTheme();
   const { currentUser } = useCurrentUser();
   const router = useRouter();
+  const insets = useSafeAreaInsets();
 
   // Get swipe feed - only query if we have a user profile
   // Convex is realtime - feed auto-updates when swipes are recorded
@@ -122,6 +127,15 @@ export default function DiscoverScreen() {
         <ProfileView user={currentProfile} distance={currentProfile.distance} />
       </Animated.View>
 
+      {/* Report or block. The key closes an open menu if the person changes. */}
+      <View style={[styles.safetyMenu, { top: insets.top + 24 }]}>
+        <SafetyMenu
+          key={currentProfile._id}
+          user={currentProfile}
+          variant="photo"
+        />
+      </View>
+
       {/* Floating Action Buttons */}
       <FloatingActions
         onReject={handleReject}
@@ -147,5 +161,9 @@ const styles = StyleSheet.create({
   },
   profileContainer: {
     flex: 1,
+  },
+  safetyMenu: {
+    position: "absolute",
+    right: 12,
   },
 });
